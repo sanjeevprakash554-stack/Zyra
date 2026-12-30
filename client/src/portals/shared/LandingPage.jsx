@@ -69,6 +69,7 @@ export default function LandingPage() {
             />
           </div>
 
+          {/*
           <div className="field">
             <label htmlFor="orgIndustry">Industry</label>
             <select
@@ -83,6 +84,7 @@ export default function LandingPage() {
               ))}
             </select>
           </div>
+          */}
 
           <div className="field">
             <label htmlFor="teamSize">Team size</label>
