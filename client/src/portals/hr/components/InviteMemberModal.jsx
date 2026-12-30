@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BRAND } from '../../../config/brand';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useToast } from '../../../context/ToastContext';
 import Modal from '../../../components/ui/Modal';
@@ -25,9 +26,9 @@ export default function InviteMemberModal({ onClose }) {
     const { link } = createInvitationRecord(cleanEmail, access);
     onClose();
 
-    const subject = encodeURIComponent('You are invited to join WorkTrack');
+    const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
     const body = encodeURIComponent(
-      `You have been invited to join the WorkTrack workspace.\n\nAccess: ${
+      `You have been invited to join the ${BRAND.NAME} workspace.\n\nAccess: ${
         access === 'admin' ? 'Admin' : access === 'hr' ? 'HR' : 'Employee'
       }\n\nOpen your invitation link: ${link}`
     );
@@ -38,7 +39,7 @@ export default function InviteMemberModal({ onClose }) {
   return (
     <Modal title="Invite a team member" onClose={onClose}>
       <p className="muted" style={{ marginTop: -8 }}>
-        Send an invitation to join this WorkTrack workspace.
+        Send an invitation to join this {BRAND.NAME} workspace.
       </p>
       <form onSubmit={handleSubmit}>
         <div className="field">

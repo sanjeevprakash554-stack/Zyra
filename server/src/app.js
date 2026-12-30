@@ -14,7 +14,7 @@ app.use(cors({ origin: ENV.CLIENT_HOST, credentials: true }));
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'zyra-worktrack-hrms' });
+  res.json({ status: 'ok', service: `${ENV.APP_NAME.toLowerCase()}-hrms` });
 });
 
 app.use('/api/auth', authRoutes);

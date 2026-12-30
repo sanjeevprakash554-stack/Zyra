@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { BRAND } from '../config/brand';
 
 export function downloadInviteTemplate() {
   const csv = 'email,access\narun@company.com,employee\nsara@company.com,admin\n';
@@ -6,7 +7,7 @@ export function downloadInviteTemplate() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'worktrack-invitation-template.csv';
+  a.download = `${BRAND.NAME.toLowerCase()}-invitation-template.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

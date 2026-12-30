@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowRight, Building2 } from 'lucide-react';
 import { LANDING_SEED } from '../../seed/landing.seed';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../../components/ui/BrandLogo';
 import Pill from '../../components/ui/Pill';
 
 export default function SignupPage() {
@@ -37,10 +38,7 @@ export default function SignupPage() {
             marginBottom: 14,
           }}
         >
-          <div className="brand">
-            <span className="logo">W</span>
-            <span>{LANDING_SEED.brandName}</span>
-          </div>
+          <BrandLogo label={LANDING_SEED.brandName} />
           <Pill tone="blue">Step 2 of 2</Pill>
         </div>
 

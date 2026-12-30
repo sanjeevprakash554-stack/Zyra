@@ -1,10 +1,11 @@
 const bcrypt = require('bcryptjs');
+const ENV = require('../src/config/env');
 const prisma = require('../src/config/db');
 const seedData = require('../src/seed/seedData');
 const { deriveEmploymentStatus } = require('../src/utils/payroll');
 
 async function main() {
-  console.log('Seeding WorkTrack HRMS database...');
+  console.log(`Seeding ${ENV.APP_NAME} HRMS database...`);
 
   await prisma.attendanceViewLog.deleteMany();
   await prisma.attendanceLog.deleteMany();

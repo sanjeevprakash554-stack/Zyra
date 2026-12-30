@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BRAND } from '../../../config/brand';
 import { downloadInviteTemplate, parseInviteSpreadsheet } from '../../../utils/spreadsheet';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useToast } from '../../../context/ToastContext';
@@ -41,9 +42,9 @@ export default function BulkInviteModal({ onClose }) {
     onClose();
 
     const recipients = created.map((x) => x.email).join(',');
-    const subject = encodeURIComponent('You are invited to join WorkTrack');
+    const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
     const body = encodeURIComponent(
-      `You have been invited to join the WorkTrack workspace.\n\n${created
+      `You have been invited to join the ${BRAND.NAME} workspace.\n\n${created
         .map((x) => `${x.email} — ${x.access}\n${x.link}`)
         .join('\n\n')}`
     );

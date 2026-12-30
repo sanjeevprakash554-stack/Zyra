@@ -1,9 +1,12 @@
+const ENV = require('../config/env');
+const DEMO_DOMAIN = `${ENV.APP_NAME.toLowerCase().replace(/[^a-z0-9]/g, '')}.demo`;
+
 module.exports = {
   DEMO_PASSWORD: 'demo123',
   users: [
     {
       fullName: 'Teenu S',
-      email: 'teenu@worktrack.demo',
+      email: `teenu@${DEMO_DOMAIN}`,
       role: 'user',
       department: 'Engineering',
       jobTitle: 'Junior Software Developer',
@@ -16,7 +19,7 @@ module.exports = {
     },
     {
       fullName: 'Arun K',
-      email: 'arun@worktrack.demo',
+      email: `arun@${DEMO_DOMAIN}`,
       role: 'user',
       department: 'Engineering',
       jobTitle: 'Developer',
@@ -29,7 +32,7 @@ module.exports = {
     },
     {
       fullName: 'Sara R',
-      email: 'hr@worktrack.demo',
+      email: `hr@${DEMO_DOMAIN}`,
       role: 'hr',
       department: 'Human Resources',
       jobTitle: 'HR Executive',
@@ -42,7 +45,7 @@ module.exports = {
     },
     {
       fullName: 'Vikram K',
-      email: 'vikram@worktrack.demo',
+      email: `vikram@${DEMO_DOMAIN}`,
       role: 'user',
       department: 'Sales',
       jobTitle: 'Sales Executive',
@@ -55,7 +58,7 @@ module.exports = {
     },
     {
       fullName: 'Priya M',
-      email: 'admin@worktrack.demo',
+      email: `admin@${DEMO_DOMAIN}`,
       role: 'admin',
       department: 'Management',
       jobTitle: 'Managing Director',
@@ -90,7 +93,7 @@ module.exports = {
     {
       title: 'Update HRMS attendance page',
       description: 'Improve check-in and check-out layout.',
-      assigneeEmail: 'teenu@worktrack.demo',
+      assigneeEmail: `teenu@${DEMO_DOMAIN}`,
       projectName: 'Sample Project A',
       dueDate: 'Dec 30',
       status: 'InProgress',
@@ -99,7 +102,7 @@ module.exports = {
     {
       title: 'Prepare vendor follow-up list',
       description: 'Review pending staffing partner responses.',
-      assigneeEmail: 'teenu@worktrack.demo',
+      assigneeEmail: `teenu@${DEMO_DOMAIN}`,
       projectName: null,
       dueDate: 'Dec 30',
       status: 'ToDo',
@@ -108,7 +111,7 @@ module.exports = {
     {
       title: 'Test employee login flow',
       description: 'Check validation and error messages.',
-      assigneeEmail: 'arun@worktrack.demo',
+      assigneeEmail: `arun@${DEMO_DOMAIN}`,
       projectName: 'Sample Project A',
       dueDate: 'Dec 31',
       status: 'Review',
@@ -117,7 +120,7 @@ module.exports = {
     {
       title: 'Update company presentation',
       description: 'Refresh product overview slides.',
-      assigneeEmail: 'hr@worktrack.demo',
+      assigneeEmail: `hr@${DEMO_DOMAIN}`,
       projectName: null,
       dueDate: 'Jan 02',
       status: 'Completed',
@@ -126,7 +129,7 @@ module.exports = {
     {
       title: 'Fix leave request button',
       description: 'Verify the leave form on mobile.',
-      assigneeEmail: 'arun@worktrack.demo',
+      assigneeEmail: `arun@${DEMO_DOMAIN}`,
       projectName: 'Sample Project B',
       dueDate: 'Jan 03',
       status: 'ToDo',
@@ -134,14 +137,14 @@ module.exports = {
     },
   ],
   leaves: [
-    { email: 'vikram@worktrack.demo', dates: 'Dec 30 – Dec 31', reason: 'Personal work', status: 'Pending' },
-    { email: 'hr@worktrack.demo', dates: 'Jan 05', reason: 'Medical appointment', status: 'Pending' },
+    { email: `vikram@${DEMO_DOMAIN}`, dates: 'Dec 30 – Dec 31', reason: 'Personal work', status: 'Pending' },
+    { email: `hr@${DEMO_DOMAIN}`, dates: 'Jan 05', reason: 'Medical appointment', status: 'Pending' },
   ],
   payments: [
-    { email: 'teenu@worktrack.demo', type: 'Salary', amount: 30000, dueDate: 'Dec 31', status: 'Pending' },
-    { email: 'arun@worktrack.demo', type: 'Salary', amount: 35000, dueDate: 'Dec 31', status: 'Paid' },
-    { email: 'hr@worktrack.demo', type: 'Reimbursement', amount: 4500, dueDate: 'Dec 29', status: 'Pending' },
-    { email: 'vikram@worktrack.demo', type: 'Salary', amount: 32000, dueDate: 'Dec 31', status: 'Paid' },
+    { email: `teenu@${DEMO_DOMAIN}`, type: 'Salary', amount: 30000, dueDate: 'Dec 31', status: 'Pending' },
+    { email: `arun@${DEMO_DOMAIN}`, type: 'Salary', amount: 35000, dueDate: 'Dec 31', status: 'Paid' },
+    { email: `hr@${DEMO_DOMAIN}`, type: 'Reimbursement', amount: 4500, dueDate: 'Dec 29', status: 'Pending' },
+    { email: `vikram@${DEMO_DOMAIN}`, type: 'Salary', amount: 32000, dueDate: 'Dec 31', status: 'Paid' },
   ],
   calendarEvents: [
     { title: 'Vendor follow-up', dayOfMonth: 29, month: 12, year: 2026, category: 'green' },

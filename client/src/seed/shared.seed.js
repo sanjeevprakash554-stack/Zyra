@@ -1,11 +1,12 @@
 import { ROLES } from '../config/roles';
+import { BRAND } from '../config/brand';
 
 export const DEMO_ACCOUNTS = {
   [ROLES.USER]: {
     id: 1,
     fullName: 'Teenu S',
     firstName: 'Teenu',
-    email: 'teenu@worktrack.demo',
+    email: `teenu@${BRAND.DEMO_DOMAIN}`,
     role: ROLES.USER,
     department: 'Engineering',
     jobTitle: 'Junior Software Developer',
@@ -14,7 +15,7 @@ export const DEMO_ACCOUNTS = {
     id: 3,
     fullName: 'Sara R',
     firstName: 'Sara',
-    email: 'hr@worktrack.demo',
+    email: `hr@${BRAND.DEMO_DOMAIN}`,
     role: ROLES.HR,
     department: 'Human Resources',
     jobTitle: 'HR Executive',
@@ -23,7 +24,7 @@ export const DEMO_ACCOUNTS = {
     id: 5,
     fullName: 'Priya M',
     firstName: 'Admin',
-    email: 'admin@worktrack.demo',
+    email: `admin@${BRAND.DEMO_DOMAIN}`,
     role: ROLES.ADMIN,
     department: 'Management',
     jobTitle: 'Managing Director',

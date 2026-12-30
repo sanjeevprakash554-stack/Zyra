@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ROLES, ROLE_LABELS } from '../../config/roles';
 import { DEMO_ACCOUNTS } from '../../seed/shared.seed';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -28,10 +29,7 @@ export default function LoginPage() {
   return (
     <section className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <div className="brand" style={{ marginBottom: 8 }}>
-          <span className="logo">W</span>
-          <span>WorkTrack</span>
-        </div>
+        <BrandLogo style={{ marginBottom: 8 }} />
         <p className="muted" style={{ margin: '0 0 22px' }}>
           Sign in to your workspace
         </p>

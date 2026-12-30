@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { ENV } from '../config/env';
+import { BRAND } from '../config/brand';
 import { ENDPOINTS } from '../config/endpoints';
 import { ROLE_SHORT_LABELS } from '../config/roles';
 import { DEMO_ACCOUNTS } from '../seed/shared.seed';
@@ -12,7 +13,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [pendingOrg, setPendingOrg] = useState(null);
-  const [organizationName, setOrganizationName] = useState('WorkTrack');
+  const [organizationName, setOrganizationName] = useState(BRAND.NAME);
   const { showToast } = useToast();
 
   function startOrganizationSetup({ orgName, teamSize, industry }) {

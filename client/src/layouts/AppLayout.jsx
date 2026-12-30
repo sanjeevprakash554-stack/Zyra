@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { BRAND } from '../config/brand';
 import { ROLE_AVATARS, ROLE_SHORT_LABELS } from '../config/roles';
+import BrandLogo from '../components/ui/BrandLogo';
 import { formatTodayLabel } from '../utils/dateTime';
 import { useAuth } from '../context/AuthContext';
 
@@ -32,10 +34,7 @@ export default function AppLayout({ navItems }) {
           className="brand"
           style={{ justifyContent: 'space-between', alignItems: 'center' }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="logo">W</div>
-            <span>{organizationName || 'WorkTrack'}</span>
-          </div>
+          <BrandLogo label={organizationName || BRAND.NAME} />
           <button
             className="mobile-menu-btn"
             style={{ background: 'transparent', border: 0, color: 'var(--white)' }}
@@ -65,9 +64,9 @@ export default function AppLayout({ navItems }) {
         </nav>
 
         <div className="side-bottom">
-          {organizationName || 'WorkTrack'}
+          {organizationName || BRAND.NAME}
           <br />
-          Organization &amp; HR Portal
+          {BRAND.TAGLINE}
         </div>
       </aside>
 

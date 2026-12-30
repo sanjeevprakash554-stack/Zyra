@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Building2, Check } from 'lucide-react';
 import { LANDING_SEED } from '../../seed/landing.seed';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 export default function LandingPage() {
   const { pendingOrg, startOrganizationSetup } = useAuth();
@@ -24,10 +25,7 @@ export default function LandingPage() {
     <div className="landing">
       <header className="landing-nav">
         <div className="landing-nav-inner">
-          <div className="brand">
-            <span className="logo">W</span>
-            <span>{LANDING_SEED.brandName}</span>
-          </div>
+          <BrandLogo label={LANDING_SEED.brandName} />
           <Link to="/login" className="btn secondary small">
             {LANDING_SEED.signInLinkLabel}
           </Link>

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BRAND } from '../../config/brand';
 import { DEPARTMENTS } from '../../seed/user.seed';
 import { useToast } from '../../context/ToastContext';
+import BrandLogo from '../../components/ui/BrandLogo';
 
 export default function InviteRegisterPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const email = params.get('email') || 'member@worktrack.demo';
+  const email = params.get('email') || `member@${BRAND.DEMO_DOMAIN}`;
   const access = params.get('access') || 'employee';
 
   const [jobTitle, setJobTitle] = useState('');
@@ -48,10 +50,7 @@ export default function InviteRegisterPage() {
   return (
     <section className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <div className="brand" style={{ marginBottom: 14 }}>
-          <span className="logo">W</span>
-          <span>WorkTrack</span>
-        </div>
+        <BrandLogo style={{ marginBottom: 14 }} />
         <h2 style={{ margin: '0 0 6px' }}>Complete your invitation</h2>
         <p className="muted" style={{ margin: '0 0 18px' }}>
           Create your account to join the workspace.

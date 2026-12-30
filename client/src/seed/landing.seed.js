@@ -1,5 +1,7 @@
+import { BRAND } from '../config/brand';
+
 export const LANDING_SEED = {
-  brandName: 'WorkTrack',
+  brandName: BRAND.NAME,
   headline: 'Create your organization.',
   subheadline:
     'Start by naming your organization workspace. Next, create your account to enter the dashboard.',

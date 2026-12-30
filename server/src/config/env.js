@@ -2,6 +2,7 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const ENV = {
+  APP_NAME: process.env.APP_NAME || 'Zyra',
   PORT: Number(process.env.PORT) || 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
   DATABASE_URL: process.env.DATABASE_URL || '',

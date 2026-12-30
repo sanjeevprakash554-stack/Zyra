@@ -61,7 +61,7 @@ enum MilestoneStatus {
 model User {
   id                       Int              @id @default(autoincrement())
   fullName                 String
-  organizationName         String           @default("WorkTrack")
+  organizationName         String           @default("Zyra")
   email                    String           @unique
   passwordHash             String
   role                     Role             @default(user)
