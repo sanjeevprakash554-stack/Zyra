@@ -1,22 +1,29 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Building2, Check, CheckCircle2, Layers } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Clock,
+  Layers,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+} from 'lucide-react';
 import { LANDING_SEED } from '../../seed/landing.seed';
 import { useAuth } from '../../context/AuthContext';
 import BrandLogo from '../../components/ui/BrandLogo';
 import Pill from '../../components/ui/Pill';
 
+const BENEFIT_ICONS = [Clock, Sparkles, Layers, Smartphone];
+
 export default function LandingPage() {
   const { pendingOrg, startOrganizationSetup } = useAuth();
   const navigate = useNavigate();
 
-  const [activeTabId, setActiveTabId] = useState(LANDING_SEED.moduleTabs[0].id);
   const [orgName, setOrgName] = useState(pendingOrg?.orgName || '');
   const [teamSize, setTeamSize] = useState(pendingOrg?.teamSize || LANDING_SEED.orgSetup.teamSizes[0]);
   const [industry] = useState(pendingOrg?.industry || LANDING_SEED.orgSetup.industries[0]);
-
-  const activeTab =
-    LANDING_SEED.moduleTabs.find((tab) => tab.id === activeTabId) || LANDING_SEED.moduleTabs[0];
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -145,99 +152,53 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="modules" className="landing-container">
+      <section id="benefits" className="landing-container">
         <div className="landing-section-head centered">
           <div className="hero-badge">
-            <Layers size={14} />
-            <span>{LANDING_SEED.modulesHeader.badge}</span>
+            <Sparkles size={14} />
+            <span>{LANDING_SEED.benefitsHeader.badge}</span>
           </div>
-          <h2>{LANDING_SEED.modulesHeader.title}</h2>
-          <p className="muted">{LANDING_SEED.modulesHeader.subtitle}</p>
+          <h2>{LANDING_SEED.benefitsHeader.title}</h2>
+          <p className="muted">{LANDING_SEED.benefitsHeader.subtitle}</p>
         </div>
 
-        <div className="keka-tabs" role="tablist" aria-label="HRMS module categories">
-          {LANDING_SEED.moduleTabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={tab.id === activeTab.id}
-              className={`keka-tab-btn ${tab.id === activeTab.id ? 'active' : ''}`}
-              onClick={() => setActiveTabId(tab.id)}
-            >
-              {tab.tabLabel}
-            </button>
-          ))}
-        </div>
-
-        <div className="card keka-tab-panel" role="tabpanel">
-          <div>
-            <h3 style={{ margin: '0 0 10px', fontSize: 22 }}>{activeTab.title}</h3>
-            <p className="muted" style={{ margin: '0 0 18px', fontSize: 14 }}>
-              {activeTab.description}
-            </p>
-            <ul className="org-points" style={{ marginBottom: 22 }}>
-              {activeTab.bullets.map((bullet) => (
-                <li key={bullet}>
-                  <CheckCircle2 size={16} color="var(--brand)" style={{ flexShrink: 0 }} />
-                  <span>{bullet}</span>
-                </li>
-              ))}
-            </ul>
-            <a href="#create-org" className="btn soft small">
-              Start with {activeTab.tabLabel} <ArrowRight size={14} />
-            </a>
-          </div>
-
-          <div className="keka-preview-box">
-            <div className="section-head">
-              <b>{activeTab.previewTitle}</b>
-              <Pill tone={activeTab.previewTone}>{activeTab.previewPill}</Pill>
-            </div>
-            {activeTab.previewRows.map((row) => (
-              <div className="activity" key={row.name}>
-                <span className={`dot ${row.tone}`} />
-                <div className="activity-main">
-                  <b>{row.name}</b>
-                  <small>{row.meta}</small>
+        <div className="grid four-cols">
+          {LANDING_SEED.benefits.map((item, idx) => {
+            const Icon = BENEFIT_ICONS[idx] || ShieldCheck;
+            return (
+              <div className="card" key={item.title}>
+                <div className="stat-icon" style={{ marginBottom: 12 }}>
+                  <Icon size={18} />
                 </div>
-                <Pill tone={row.tone}>{row.status}</Pill>
+                <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{item.title}</h3>
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  {item.description}
+                </p>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </section>
 
-      <section id="portals" className="keka-dark-band">
+      <section id="highlights" className="keka-dark-band">
         <div className="landing-container">
           <div className="landing-section-head centered">
-            <h2 style={{ color: 'var(--white)' }}>{LANDING_SEED.portalsHeader.title}</h2>
+            <h2 style={{ color: 'var(--white)' }}>{LANDING_SEED.highlightsSection.title}</h2>
             <p style={{ color: 'var(--sidebar-link)', margin: 0 }}>
-              {LANDING_SEED.portalsHeader.subtitle}
+              {LANDING_SEED.highlightsSection.subtitle}
             </p>
           </div>
 
           <div className="grid three">
-            {LANDING_SEED.portals.map((portal) => (
-              <div className="keka-dark-card" key={portal.id}>
+            {LANDING_SEED.highlightsSection.cards.map((card) => (
+              <div className="keka-dark-card" key={card.title}>
                 <div className="section-head">
-                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--white)' }}>{portal.title}</h3>
-                  <Pill tone={portal.tone}>{portal.badge}</Pill>
+                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--white)' }}>{card.title}</h3>
+                  <Pill tone={card.tone}>{card.badge}</Pill>
                 </div>
-                <p style={{ color: 'var(--sidebar-link)', marginTop: 0, fontSize: 13 }}>
-                  {portal.subtitle}
+                <p style={{ color: 'var(--sidebar-link)', margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+                  {card.description}
                 </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {portal.features.map((feat) => (
-                    <div
-                      key={feat}
-                      style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13 }}
-                    >
-                      <CheckCircle2 size={15} color="var(--green)" style={{ flexShrink: 0 }} />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
               </div>
             ))}
           </div>
@@ -291,8 +252,8 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="landing-footer-links">
-            <a href="#modules">Modules</a>
-            <a href="#portals">Portals</a>
+            <a href="#benefits">Why Us</a>
+            <a href="#highlights">Highlights</a>
             <a href="#workflow">How it works</a>
             <Link to="/login">{LANDING_SEED.authLabels.signInLabel}</Link>
             <Link to="/signup">{LANDING_SEED.authLabels.signUpLabel}</Link>
