@@ -28,13 +28,13 @@ export function AuthProvider({ children }) {
     return true;
   }
 
-  async function completeOrgSignup({ fullName, email, password }) {
-    if (!pendingOrg?.orgName || !fullName?.trim() || !email?.trim() || !password) {
-      showToast('Please enter your full name, email and password');
+  async function completeOrgSignup({ orgName, fullName, email, password }) {
+    const cleanOrg = (orgName || pendingOrg?.orgName || '').trim();
+    if (!cleanOrg || !fullName?.trim() || !email?.trim() || !password) {
+      showToast('Please enter organization name, full name, email and password');
       return false;
     }
 
-    const cleanOrg = pendingOrg.orgName;
     const cleanName = fullName.trim();
 
     if (ENV.DATA_MODE === 'api') {
@@ -64,8 +64,8 @@ export function AuthProvider({ children }) {
       role: 'admin',
       department: 'Management',
       jobTitle: 'Founder / Admin',
-      teamSize: pendingOrg.teamSize,
-      industry: pendingOrg.industry,
+      teamSize: pendingOrg?.teamSize || '',
+      industry: pendingOrg?.industry || '',
     });
     setPendingOrg(null);
     showToast(`Welcome to ${cleanOrg}!`);

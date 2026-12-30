@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -835,17 +839,96 @@ a {
   color: var(--brand);
 }
 
+.landing-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .landing-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 48px 24px;
+  padding: 56px 24px;
+}
+
+.landing-section {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.landing-section-head {
+  margin-bottom: 24px;
+}
+
+.landing-section-head h2 {
+  font-size: 26px;
+  margin: 0 0 6px;
+}
+
+.landing-section-head p {
+  margin: 0;
+}
+
+.four-cols {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .hero {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
-  gap: 28px;
+  gap: 32px;
   align-items: center;
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+
+.hero-metrics {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.hero-metric-item b {
+  display: block;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.hero-metric-item span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.landing-footer {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.landing-footer-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-top: 32px;
+  padding-bottom: 18px;
+}
+
+.landing-footer-links {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.landing-footer-links a:hover {
+  color: var(--brand);
 }
 
 .hero-badge {
@@ -884,11 +967,11 @@ a {
   grid-template-columns: 1fr 440px;
   gap: 36px;
   align-items: center;
-  min-height: calc(100vh - 68px);
 }
 
-.org-intro h1 {
-  font-size: clamp(28px, 3.8vw, 40px);
+.org-intro h1,
+.org-intro h2 {
+  font-size: clamp(26px, 3.6vw, 36px);
   line-height: 1.15;
   margin: 0 0 12px;
 }
@@ -936,6 +1019,7 @@ a {
   }
   .two,
   .three,
+  .four-cols,
   .hero,
   .org-create-wrap {
     grid-template-columns: 1fr;
