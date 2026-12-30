@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import AppLayout from './layouts/AppLayout';
 import LandingPage from './portals/shared/LandingPage';
+import SignupPage from './portals/shared/SignupPage';
 import LoginPage from './portals/shared/LoginPage';
 import InviteRegisterPage from './portals/shared/InviteRegisterPage';
 import { sharedEndNavItems, sharedNavItems, sharedRoutes } from './portals/shared/shared.routes';
@@ -35,6 +36,7 @@ export default function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/signup" element={<SignupPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/invite" element={<InviteRegisterPage />} />
 

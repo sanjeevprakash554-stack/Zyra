@@ -1,15 +1,19 @@
 export const LANDING_SEED = {
   brandName: 'WorkTrack',
-  headline: 'Create your organization workspace.',
+  headline: 'Create your organization.',
   subheadline:
-    'Set up your company portal in under a minute to manage employees, attendance, tasks, and payroll.',
+    'Start by naming your organization workspace. Next, create your account to enter the dashboard.',
   points: [
-    'Dedicated workspaces for Employees, HR, and Admin',
-    'Desktop & mobile friendly from day one',
-    'Invite your team individually or via Excel/CSV',
+    'Step 1: Set up your organization',
+    'Step 2: Sign up your account',
+    'Step 3: Open your HRMS dashboard',
   ],
   teamSizes: ['1 – 10 employees', '11 – 50 employees', '51 – 200 employees', '200+ employees'],
-  submitLabel: 'Create organization',
-  signInPrompt: 'Already have an organization?',
+  industries: ['Technology', 'Services', 'Finance', 'Healthcare', 'Education', 'Other'],
+  submitLabel: 'Continue to Sign up',
+  signupTitle: 'Create your account',
+  signupSubtitle: 'Complete your sign up to open your organization dashboard.',
+  signupButton: 'Sign up & Open Dashboard',
+  signInPrompt: 'Already have an account?',
   signInLinkLabel: 'Sign in',
 };

@@ -5,20 +5,18 @@ import { LANDING_SEED } from '../../seed/landing.seed';
 import { useAuth } from '../../context/AuthContext';
 
 export default function LandingPage() {
-  const { createOrganization } = useAuth();
+  const { pendingOrg, startOrganizationSetup } = useAuth();
   const navigate = useNavigate();
 
-  const [orgName, setOrgName] = useState('');
-  const [adminName, setAdminName] = useState('');
-  const [email, setEmail] = useState('');
-  const [teamSize, setTeamSize] = useState(LANDING_SEED.teamSizes[0]);
-  const [password, setPassword] = useState('');
+  const [orgName, setOrgName] = useState(pendingOrg?.orgName || '');
+  const [teamSize, setTeamSize] = useState(pendingOrg?.teamSize || LANDING_SEED.teamSizes[0]);
+  const [industry, setIndustry] = useState(pendingOrg?.industry || LANDING_SEED.industries[0]);
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-    const ok = await createOrganization({ orgName, adminName, email, teamSize, password });
+    const ok = startOrganizationSetup({ orgName, teamSize, industry });
     if (ok) {
-      navigate('/app/dashboard');
+      navigate('/signup');
     }
   }
 
@@ -40,7 +38,7 @@ export default function LandingPage() {
         <div className="org-intro">
           <div className="hero-badge">
             <Building2 size={14} />
-            <span>New Organization Setup</span>
+            <span>Step 1 of 2 · Organization</span>
           </div>
           <h1>{LANDING_SEED.headline}</h1>
           <p>{LANDING_SEED.subheadline}</p>
@@ -56,9 +54,9 @@ export default function LandingPage() {
         </div>
 
         <form className="card org-form-card" onSubmit={handleSubmit}>
-          <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Set up your organization</h2>
+          <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Create organization</h2>
           <p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>
-            Enter your company details to launch your HR &amp; work portal.
+            Enter your company name to continue to sign up.
           </p>
 
           <div className="field">
@@ -72,24 +70,18 @@ export default function LandingPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="adminName">Your name (Admin / MD) *</label>
-            <input
-              id="adminName"
-              value={adminName}
-              onChange={(e) => setAdminName(e.target.value)}
-              placeholder="e.g. Sanjeev Prakash"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="orgEmail">Work email *</label>
-            <input
-              id="orgEmail"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-            />
+            <label htmlFor="orgIndustry">Industry</label>
+            <select
+              id="orgIndustry"
+              value={industry}
+              onChange={(e) => setIndustry(e.target.value)}
+            >
+              {LANDING_SEED.industries.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="field">
@@ -105,17 +97,6 @@ export default function LandingPage() {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="orgPassword">Create password *</label>
-            <input
-              id="orgPassword"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a password"
-            />
           </div>
 
           <button className="btn" type="submit" style={{ width: '100%', marginTop: 4 }}>

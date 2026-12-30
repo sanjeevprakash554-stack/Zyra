@@ -13,7 +13,7 @@ import ProgressBar from '../../components/ui/ProgressBar';
 import CreateTaskModal from './CreateTaskModal';
 
 export default function DashboardPage() {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const { checkedIn, checkinTime, toggleAttendance, tasks, leaves } = useWorkspace();
   const navigate = useNavigate();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
@@ -22,8 +22,8 @@ export default function DashboardPage() {
   const pendingApprovals = leaves.filter((l) => l.status === 'Pending').length + 1;
   const greeting =
     role === ROLES.USER
-      ? 'Good afternoon, Teenu 👋'
-      : `Welcome, ${ROLE_SHORT_LABELS[role]} 👋`;
+      ? `Good afternoon, ${user?.firstName || 'Teenu'} 👋`
+      : `Welcome, ${user?.firstName || ROLE_SHORT_LABELS[role]} 👋`;
 
   return (
     <div>
