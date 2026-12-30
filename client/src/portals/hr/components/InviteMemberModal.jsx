@@ -9,7 +9,6 @@ export default function InviteMemberModal({ onClose }) {
 
   const [email, setEmail] = useState('');
   const [access, setAccess] = useState('employee');
-  const [salary, setSalary] = useState('');
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -23,7 +22,7 @@ export default function InviteMemberModal({ onClose }) {
       return;
     }
 
-    const { link } = createInvitationRecord(cleanEmail, access, Number(salary) || 0);
+    const { link } = createInvitationRecord(cleanEmail, access);
     onClose();
 
     const subject = encodeURIComponent('You are invited to join WorkTrack');
@@ -58,15 +57,6 @@ export default function InviteMemberModal({ onClose }) {
             <option value="hr">HR</option>
             <option value="admin">Admin</option>
           </select>
-        </div>
-        <div className="field">
-          <label>Monthly salary (₹)</label>
-          <input
-            type="number"
-            min="0"
-            value={salary}
-            onChange={(e) => setSalary(e.target.value)}
-          />
         </div>
         <p className="muted" style={{ fontSize: 12 }}>
           The invited employee will enter their job title and department after opening the invitation.
