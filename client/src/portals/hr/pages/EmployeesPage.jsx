@@ -37,14 +37,14 @@ export default function EmployeesPage() {
       <div className="welcome">
         <div>
           <h1>Team &amp; invitations</h1>
-          <div className="muted">Invite employees or other admins to join your workspace.</div>
+          <div className="muted">Deploy HR, employees, and team members into your organization.</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn secondary" onClick={() => setBulkOpen(true)}>
             ＋ Bulk invite
           </button>
           <button className="btn" onClick={() => setInviteOpen(true)}>
-            ＋ Invite member
+            ＋ Invite HR / Member
           </button>
         </div>
       </div>

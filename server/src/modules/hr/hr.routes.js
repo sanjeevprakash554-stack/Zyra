@@ -12,10 +12,11 @@ const { calculatePayableDays, calculateGrossSalary, deriveEmploymentStatus } = r
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-router.use(authMiddleware, roleMiddleware('hr'));
+router.use(authMiddleware);
 
 router.get(
   '/employees',
+  roleMiddleware('hr', 'admin'),
   asyncHandler(async (_req, res) => {
     const employees = await prisma.user.findMany({
       orderBy: { createdAt: 'asc' },
@@ -40,6 +41,7 @@ router.get(
 
 router.post(
   '/invitations',
+  roleMiddleware('hr', 'admin'),
   asyncHandler(async (req, res) => {
     const { email, access = 'user', monthlySalary = 0 } = req.body;
     const normalizedEmail = String(email || '').trim().toLowerCase();
@@ -66,6 +68,7 @@ router.post(
 
 router.post(
   '/invitations/bulk',
+  roleMiddleware('hr', 'admin'),
   upload.single('file'),
   asyncHandler(async (req, res) => {
     if (!req.file) {
@@ -104,6 +107,7 @@ router.post(
 
 router.post(
   '/lifecycle/:userId/approve-exit',
+  roleMiddleware('hr'),
   asyncHandler(async (req, res) => {
     const userId = Number(req.params.userId);
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -128,6 +132,7 @@ router.post(
 
 router.get(
   '/payroll',
+  roleMiddleware('hr'),
   asyncHandler(async (_req, res) => {
     const staff = await prisma.user.findMany({ orderBy: { id: 'asc' } });
     const rows = staff.map((u) => ({
@@ -147,6 +152,7 @@ router.get(
 
 router.get(
   '/payments',
+  roleMiddleware('hr'),
   asyncHandler(async (_req, res) => {
     const payments = await prisma.payment.findMany({
       include: { user: { select: { fullName: true } } },
@@ -158,6 +164,7 @@ router.get(
 
 router.post(
   '/payments',
+  roleMiddleware('hr'),
   asyncHandler(async (req, res) => {
     const { userId, type = 'Salary', amount, dueDate, status = 'Pending' } = req.body;
     const payment = await prisma.payment.create({
@@ -177,6 +184,7 @@ router.post(
 
 router.patch(
   '/payments/:id/mark-paid',
+  roleMiddleware('hr'),
   asyncHandler(async (req, res) => {
     const payment = await prisma.payment.update({
       where: { id: Number(req.params.id) },

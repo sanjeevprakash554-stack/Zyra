@@ -10,10 +10,10 @@ import ReportsPage from './pages/ReportsPage';
 export const hrNavItems = [
   {
     path: '/app/employees',
-    label: 'Employees',
+    label: 'Team & Invites',
     shortLabel: 'Team',
     icon: Users,
-    roles: [ROLES.HR],
+    roles: [ROLES.ADMIN, ROLES.HR],
   },
   {
     path: '/app/lifecycle',
@@ -53,7 +53,7 @@ export const hrNavItems = [
 ];
 
 export const hrRoutes = [
-  { path: 'employees', roles: [ROLES.HR], element: <EmployeesPage /> },
+  { path: 'employees', roles: [ROLES.ADMIN, ROLES.HR], element: <EmployeesPage /> },
   { path: 'lifecycle', roles: [ROLES.HR], element: <LifecyclePage /> },
   { path: 'records', roles: [ROLES.HR, ROLES.ADMIN], element: <AttendanceRecordsPage /> },
   { path: 'payroll', roles: [ROLES.HR], element: <PayrollPage /> },

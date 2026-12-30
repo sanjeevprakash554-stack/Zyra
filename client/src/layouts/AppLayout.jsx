@@ -65,9 +65,9 @@ export default function AppLayout({ navItems }) {
         </nav>
 
         <div className="side-bottom">
-          Demo workspace
+          {organizationName || 'WorkTrack'}
           <br />
-          Sample data · Ready for PostgreSQL API
+          Organization &amp; HR Portal
         </div>
       </aside>
 

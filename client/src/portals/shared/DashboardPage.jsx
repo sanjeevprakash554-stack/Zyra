@@ -32,11 +32,18 @@ export default function DashboardPage() {
           <h1>{greeting}</h1>
           <div className="muted">Here&apos;s what&apos;s happening with your team today.</div>
         </div>
-        {(role === ROLES.USER || role === ROLES.ADMIN) && (
-          <button className="btn" onClick={() => setTaskModalOpen(true)}>
-            ＋ Create task
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {role === ROLES.ADMIN && (
+            <button className="btn secondary" onClick={() => navigate('/app/employees')}>
+              ＋ Deploy HR / Member
+            </button>
+          )}
+          {(role === ROLES.USER || role === ROLES.ADMIN) && (
+            <button className="btn" onClick={() => setTaskModalOpen(true)}>
+              ＋ Create task
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid stats">
