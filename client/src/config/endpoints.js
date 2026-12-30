@@ -1,6 +1,7 @@
 export const ENDPOINTS = {
   HEALTH: '/api/health',
   AUTH: {
+    REGISTER_ORG: '/api/auth/register-org',
     LOGIN: '/api/auth/login',
     ME: '/api/auth/me',
     COMPLETE_INVITE: '/api/auth/invite/complete',

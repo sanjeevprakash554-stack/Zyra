@@ -6,7 +6,7 @@ import { formatTodayLabel } from '../utils/dateTime';
 import { useAuth } from '../context/AuthContext';
 
 export default function AppLayout({ navItems }) {
-  const { role, logout } = useAuth();
+  const { role, organizationName, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -34,7 +34,7 @@ export default function AppLayout({ navItems }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div className="logo">W</div>
-            <span>WorkTrack</span>
+            <span>{organizationName || 'WorkTrack'}</span>
           </div>
           <button
             className="mobile-menu-btn"

@@ -11,7 +11,49 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
+  const [organizationName, setOrganizationName] = useState('WorkTrack');
   const { showToast } = useToast();
+
+  async function createOrganization({ orgName, adminName, email, teamSize, password }) {
+    if (!orgName?.trim() || !adminName?.trim() || !email?.trim() || !password) {
+      showToast('Please fill in all required organization fields');
+      return false;
+    }
+
+    const cleanOrg = orgName.trim();
+    const cleanAdmin = adminName.trim();
+
+    if (ENV.DATA_MODE === 'api') {
+      try {
+        const res = await apiRequest(ENDPOINTS.AUTH.REGISTER_ORG, {
+          method: 'POST',
+          body: { orgName: cleanOrg, adminName: cleanAdmin, email, password },
+        });
+        setToken(res.token);
+        setOrganizationName(res.organizationName || cleanOrg);
+        setUser(res.user);
+        showToast(`Organization "${cleanOrg}" created`);
+        return true;
+      } catch (err) {
+        showToast(err.message);
+        return false;
+      }
+    }
+
+    setOrganizationName(cleanOrg);
+    setUser({
+      id: Date.now(),
+      fullName: cleanAdmin,
+      firstName: cleanAdmin.split(' ')[0],
+      email: email.trim().toLowerCase(),
+      role: 'admin',
+      department: 'Management',
+      jobTitle: 'Founder / Admin',
+      teamSize,
+    });
+    showToast(`Organization "${cleanOrg}" created`);
+    return true;
+  }
 
   async function login({ role, email, password }) {
     if (!email?.trim() || !password) {
@@ -50,7 +92,9 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, role: user?.role || null, login, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, organizationName, role: user?.role || null, createOrganization, login, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -9,6 +9,55 @@ const authMiddleware = require('../../middleware/auth.middleware');
 const router = express.Router();
 
 router.post(
+  '/register-org',
+  asyncHandler(async (req, res) => {
+    const { orgName, adminName, email, password } = req.body;
+    if (!orgName?.trim() || !adminName?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({ error: 'Organization name, admin name, email and password are required' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+      data: {
+        fullName: adminName.trim(),
+        organizationName: orgName.trim(),
+        email: cleanEmail,
+        passwordHash,
+        role: 'admin',
+        department: 'Management',
+        jobTitle: 'Founder / Admin',
+        employmentStatus: 'active',
+      },
+    });
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      ENV.JWT_SECRET,
+      { expiresIn: ENV.JWT_EXPIRES_IN }
+    );
+
+    return res.status(201).json({
+      token,
+      organizationName: user.organizationName,
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        department: user.department,
+        jobTitle: user.jobTitle,
+      },
+    });
+  })
+);
+
+router.post(
   '/login',
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
