@@ -1,0 +1,110 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const prisma = require('../../config/db');
+const ENV = require('../../config/env');
+const asyncHandler = require('../../utils/asyncHandler');
+const authMiddleware = require('../../middleware/auth.middleware');
+
+const router = express.Router();
+
+router.post(
+  '/login',
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      ENV.JWT_SECRET,
+      { expiresIn: ENV.JWT_EXPIRES_IN }
+    );
+
+    return res.json({
+      token,
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        department: user.department,
+        jobTitle: user.jobTitle,
+      },
+    });
+  })
+);
+
+router.post(
+  '/invite/complete',
+  asyncHandler(async (req, res) => {
+    const { token, password, fullName, jobTitle, department } = req.body;
+    if (!token || !password) {
+      return res.status(400).json({ error: 'Token and password are required' });
+    }
+
+    const invite = await prisma.invitation.findUnique({ where: { token } });
+    if (!invite || invite.status !== 'Pending' || invite.expiresAt < new Date()) {
+      return res.status(400).json({ error: 'Invalid or expired invitation token' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const derivedName = fullName?.trim() || invite.email.split('@')[0];
+
+    const user = await prisma.user.upsert({
+      where: { email: invite.email },
+      update: {
+        passwordHash,
+        jobTitle: invite.access === 'admin' ? 'Workspace Administrator' : jobTitle || 'Employee',
+        department: invite.access === 'admin' ? 'Administration' : department || 'General',
+        employmentStatus: 'active',
+      },
+      create: {
+        fullName: derivedName,
+        email: invite.email,
+        passwordHash,
+        role: invite.access,
+        monthlySalary: invite.monthlySalary,
+        jobTitle: invite.access === 'admin' ? 'Workspace Administrator' : jobTitle || 'Employee',
+        department: invite.access === 'admin' ? 'Administration' : department || 'General',
+        employmentStatus: 'active',
+      },
+    });
+
+    await prisma.invitation.update({
+      where: { id: invite.id },
+      data: {
+        status: 'Completed',
+        jobTitle: user.jobTitle,
+        department: user.department,
+      },
+    });
+
+    return res.status(201).json({ message: 'Registration completed', email: user.email, role: user.role });
+  })
+);
+
+router.get(
+  '/me',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { id: true, fullName: true, email: true, role: true, department: true, jobTitle: true },
+    });
+    return res.json({ user });
+  })
+);
+
+module.exports = router;

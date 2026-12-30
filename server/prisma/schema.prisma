@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  hr
+  admin
+}
+
+enum EmploymentStatus {
+  onboarding
+  active
+  notice_period
+  exited
+}
+
+enum InvitationStatus {
+  Pending
+  Completed
+  Expired
+}
+
+enum TaskStatus {
+  ToDo
+  InProgress
+  Review
+  Completed
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum PaymentType {
+  Salary
+  Reimbursement
+  Bonus
+  Other
+}
+
+enum PaymentStatus {
+  Pending
+  Paid
+}
+
+enum MilestoneStatus {
+  NotDue
+  Invoiced
+  Paid
+  Overdue
+}
+
+model User {
+  id                       Int              @id @default(autoincrement())
+  fullName                 String
+  email                    String           @unique
+  passwordHash             String
+  role                     Role             @default(user)
+  department               String           @default("General")
+  jobTitle                 String           @default("Employee")
+  monthlySalary            Float            @default(0)
+  joiningDate              DateTime         @default(now())
+  leavingDate              DateTime?
+  resignationRequestedDate DateTime?
+  employmentStatus         EmploymentStatus @default(active)
+  presentDays              Int              @default(0)
+  paidLeaves               Int              @default(0)
+  holidays                 Int              @default(0)
+  halfDays                 Int              @default(0)
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+
+  attendanceLogs AttendanceLog[]
+  assignedTasks  Task[]
+  leaveRequests  LeaveRequest[]
+  payments       Payment[]
+  sentInvites    Invitation[]        @relation("InvitedBy")
+  viewedLogs     AttendanceViewLog[] @relation("Viewer")
+  targetLogs     AttendanceViewLog[] @relation("TargetUser")
+}
+
+model Invitation {
+  id            Int              @id @default(autoincrement())
+  email         String
+  access        Role             @default(user)
+  monthlySalary Float            @default(0)
+  token         String           @unique
+  status        InvitationStatus @default(Pending)
+  jobTitle      String?
+  department    String?
+  invitedById   Int?
+  invitedBy     User?            @relation("InvitedBy", fields: [invitedById], references: [id])
+  expiresAt     DateTime
+  createdAt     DateTime         @default(now())
+}
+
+model AttendanceLog {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate   DateTime  @db.Date
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     String    @default("Present")
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, workDate])
+}
+
+model Project {
+  id           Int                @id @default(autoincrement())
+  name         String
+  documentType String             @default("Service agreement")
+  documentUrl  String?
+  createdAt    DateTime           @default(now())
+  tasks        Task[]
+  milestones   ProjectMilestone[]
+}
+
+model ProjectMilestone {
+  id        Int             @id @default(autoincrement())
+  projectId Int
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  amount    Float
+  status    MilestoneStatus @default(NotDue)
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String     @default("")
+  assigneeId  Int?
+  assignee    User?      @relation(fields: [assigneeId], references: [id])
+  projectId   Int?
+  project     Project?   @relation(fields: [projectId], references: [id])
+  dueDate     String     @default("Not set")
+  status      TaskStatus @default(ToDo)
+  tag         String     @default("General")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model LeaveRequest {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dates      String
+  reason     String      @default("—")
+  status     LeaveStatus @default(Pending)
+  reviewedBy String?
+  createdAt  DateTime    @default(now())
+}
+
+model Payment {
+  id        Int           @id @default(autoincrement())
+  userId    Int
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      PaymentType   @default(Salary)
+  amount    Float
+  dueDate   String
+  status    PaymentStatus @default(Pending)
+  paidAt    DateTime?
+  createdAt DateTime      @default(now())
+}
+
+model AttendanceViewLog {
+  id           Int      @id @default(autoincrement())
+  viewerId     Int
+  viewer       User     @relation("Viewer", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerRole   String
+  targetUserId Int
+  targetUser   User     @relation("TargetUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  viewedAt     DateTime @default(now())
+}
+
+model CalendarEvent {
+  id        Int      @id @default(autoincrement())
+  title     String
+  dayOfMonth Int
+  month     Int
+  year      Int
+  category  String   @default("meeting")
+  createdAt DateTime @default(now())
+}
