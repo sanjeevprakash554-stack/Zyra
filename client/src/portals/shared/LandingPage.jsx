@@ -1,29 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  BarChart3,
-  Building2,
-  Check,
-  CheckCircle2,
-  Clock,
-  IndianRupee,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowRight, Building2, Check, CheckCircle2, Layers } from 'lucide-react';
 import { LANDING_SEED } from '../../seed/landing.seed';
 import { useAuth } from '../../context/AuthContext';
 import BrandLogo from '../../components/ui/BrandLogo';
 import Pill from '../../components/ui/Pill';
 
-const FEATURE_ICONS = [Clock, IndianRupee, BarChart3, ShieldCheck];
-
 export default function LandingPage() {
   const { pendingOrg, startOrganizationSetup } = useAuth();
   const navigate = useNavigate();
 
+  const [activeTabId, setActiveTabId] = useState(LANDING_SEED.moduleTabs[0].id);
   const [orgName, setOrgName] = useState(pendingOrg?.orgName || '');
   const [teamSize, setTeamSize] = useState(pendingOrg?.teamSize || LANDING_SEED.orgSetup.teamSizes[0]);
   const [industry] = useState(pendingOrg?.industry || LANDING_SEED.orgSetup.industries[0]);
+
+  const activeTab =
+    LANDING_SEED.moduleTabs.find((tab) => tab.id === activeTabId) || LANDING_SEED.moduleTabs[0];
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -58,206 +51,239 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <section className="landing-container hero">
-        <div>
+      <section id="create-org" className="keka-hero-band">
+        <div className="landing-container keka-hero">
+          <div>
+            <div className="hero-badge">
+              <Building2 size={14} />
+              <span>{LANDING_SEED.hero.badge}</span>
+            </div>
+            <h1>{LANDING_SEED.hero.headline}</h1>
+            <p className="keka-hero-sub">{LANDING_SEED.hero.subheadline}</p>
+
+            <ul className="org-points" style={{ marginBottom: 24 }}>
+              {LANDING_SEED.hero.highlights.map((item) => (
+                <li key={item}>
+                  <Check size={16} color="var(--green)" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="keka-trust-grid">
+              {LANDING_SEED.hero.trustBadges.map((badge) => (
+                <div className="keka-trust-item" key={badge.label}>
+                  <b>{badge.value}</b>
+                  <span>{badge.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <form className="card keka-hero-form" onSubmit={handleSubmit}>
+            <div className="section-head" style={{ marginBottom: 6 }}>
+              <h2 style={{ fontSize: 19 }}>{LANDING_SEED.orgSetup.title}</h2>
+              <Pill tone="blue">Step 1 of 2</Pill>
+            </div>
+            <p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>
+              {LANDING_SEED.orgSetup.subtitle}
+            </p>
+
+            <div className="field">
+              <label htmlFor="orgName">Organization name *</label>
+              <input
+                id="orgName"
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                placeholder="e.g. Zyra Technologies"
+              />
+            </div>
+
+            {/*
+            <div className="field">
+              <label htmlFor="orgIndustry">Industry</label>
+              <select
+                id="orgIndustry"
+                value={industry}
+                onChange={(e) => setIndustry(e.target.value)}
+              >
+                {LANDING_SEED.orgSetup.industries.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+            */}
+
+            <div className="field">
+              <label htmlFor="teamSize">Team size</label>
+              <select
+                id="teamSize"
+                value={teamSize}
+                onChange={(e) => setTeamSize(e.target.value)}
+              >
+                {LANDING_SEED.orgSetup.teamSizes.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button className="btn" type="submit" style={{ width: '100%', marginTop: 4 }}>
+              {LANDING_SEED.orgSetup.submitLabel} <ArrowRight size={16} />
+            </button>
+
+            <p className="muted" style={{ textAlign: 'center', fontSize: 13, margin: '14px 0 0' }}>
+              {LANDING_SEED.authLabels.signInPrompt}{' '}
+              <Link to="/login" className="link-btn">
+                {LANDING_SEED.authLabels.signInLabel}
+              </Link>
+            </p>
+          </form>
+        </div>
+      </section>
+
+      <section id="modules" className="landing-container">
+        <div className="landing-section-head centered">
           <div className="hero-badge">
-            <Building2 size={14} />
-            <span>{LANDING_SEED.hero.badge}</span>
+            <Layers size={14} />
+            <span>Core Modules</span>
           </div>
-          <h1>{LANDING_SEED.hero.headline}</h1>
-          <p>{LANDING_SEED.hero.subheadline}</p>
+          <h2>One unified HRMS across every department</h2>
+          <p className="muted">
+            Switch between modules below to see how {LANDING_SEED.brandName} connects your team.
+          </p>
+        </div>
 
-          <div className="hero-actions">
-            <a href="#create-org" className="btn">
-              {LANDING_SEED.hero.primaryCta} <ArrowRight size={16} />
-            </a>
-            <a href="#portals" className="btn secondary">
-              {LANDING_SEED.hero.secondaryCta}
+        <div className="keka-tabs" role="tablist" aria-label="HRMS module categories">
+          {LANDING_SEED.moduleTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={tab.id === activeTab.id}
+              className={`keka-tab-btn ${tab.id === activeTab.id ? 'active' : ''}`}
+              onClick={() => setActiveTabId(tab.id)}
+            >
+              {tab.tabLabel}
+            </button>
+          ))}
+        </div>
+
+        <div className="card keka-tab-panel" role="tabpanel">
+          <div>
+            <h3 style={{ margin: '0 0 10px', fontSize: 22 }}>{activeTab.title}</h3>
+            <p className="muted" style={{ margin: '0 0 18px', fontSize: 14 }}>
+              {activeTab.description}
+            </p>
+            <ul className="org-points" style={{ marginBottom: 22 }}>
+              {activeTab.bullets.map((bullet) => (
+                <li key={bullet}>
+                  <CheckCircle2 size={16} color="var(--brand)" style={{ flexShrink: 0 }} />
+                  <span>{bullet}</span>
+                </li>
+              ))}
+            </ul>
+            <a href="#create-org" className="btn soft small">
+              Start with {activeTab.tabLabel} <ArrowRight size={14} />
             </a>
           </div>
 
-          <div className="hero-metrics">
-            {LANDING_SEED.hero.metrics.map((m) => (
-              <div key={m.label} className="hero-metric-item">
-                <b>{m.value}</b>
-                <span>{m.label}</span>
+          <div className="keka-preview-box">
+            <div className="section-head">
+              <b>{activeTab.previewTitle}</b>
+              <Pill tone={activeTab.previewTone}>{activeTab.previewPill}</Pill>
+            </div>
+            {activeTab.previewRows.map((row) => (
+              <div className="activity" key={row.name}>
+                <span className={`dot ${row.tone}`} />
+                <div className="activity-main">
+                  <b>{row.name}</b>
+                  <small>{row.meta}</small>
+                </div>
+                <Pill tone={row.tone}>{row.status}</Pill>
               </div>
             ))}
           </div>
         </div>
-
-        <div className="card">
-          <div className="section-head">
-            <h2>Workspace Overview</h2>
-            <Pill tone="green">Live Structure</Pill>
-          </div>
-          {LANDING_SEED.hero.previewItems.map((item) => (
-            <div className="activity" key={item.title}>
-              <span className={`dot ${item.tone}`} />
-              <div className="activity-main">
-                <b>{item.title}</b>
-                <small>{item.detail}</small>
-              </div>
-              <Pill tone={item.tone}>{item.pill}</Pill>
-            </div>
-          ))}
-        </div>
       </section>
 
-      <section id="features" className="landing-section">
+      <section id="portals" className="keka-dark-band">
         <div className="landing-container">
-          <div className="landing-section-head">
-            <h2>Everything your organization needs</h2>
-            <p className="muted">
-              Built cleanly for daily operations across employees, HR teams, and leadership.
+          <div className="landing-section-head centered">
+            <h2 style={{ color: 'var(--white)' }}>Three role-based portals, zero confusion</h2>
+            <p style={{ color: 'var(--sidebar-link)', margin: 0 }}>
+              Every person sees only the tools and records meant for their role.
             </p>
           </div>
 
-          <div className="grid four-cols">
-            {LANDING_SEED.features.map((feat, idx) => {
-              const Icon = FEATURE_ICONS[idx] || ShieldCheck;
-              return (
-                <div className="card" key={feat.title}>
-                  <div className="stat-icon" style={{ marginBottom: 12 }}>
-                    <Icon size={18} />
-                  </div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{feat.title}</h3>
-                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                    {feat.description}
-                  </p>
+          <div className="grid three">
+            {LANDING_SEED.portals.map((portal) => (
+              <div className="keka-dark-card" key={portal.id}>
+                <div className="section-head">
+                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--white)' }}>{portal.title}</h3>
+                  <Pill tone={portal.tone}>{portal.badge}</Pill>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section id="portals" className="landing-container">
-        <div className="landing-section-head">
-          <h2>Three dedicated role portals</h2>
-          <p className="muted">Each team role gets focused tools without unnecessary clutter.</p>
-        </div>
-
-        <div className="grid three">
-          {LANDING_SEED.portals.map((portal) => (
-            <div className="card" key={portal.id}>
-              <div className="section-head">
-                <h2>{portal.title}</h2>
-                <Pill tone={portal.tone}>{portal.badge}</Pill>
+                <p style={{ color: 'var(--sidebar-link)', marginTop: 0, fontSize: 13 }}>
+                  {portal.subtitle}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {portal.features.map((feat) => (
+                    <div
+                      key={feat}
+                      style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13 }}
+                    >
+                      <CheckCircle2 size={15} color="var(--green)" style={{ flexShrink: 0 }} />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
-                {portal.subtitle}
-              </p>
-              {portal.features.map((feat) => (
-                <div className="activity" key={feat}>
-                  <CheckCircle2 size={16} color="var(--green)" style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: 13 }}>{feat}</span>
-                </div>
-              ))}
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 
       <section id="workflow" className="landing-section">
         <div className="landing-container">
-          <div className="landing-section-head">
-            <h2>Simple 3-step launch</h2>
-            <p className="muted">Start your workspace and onboard your HR and members fast.</p>
+          <div className="landing-section-head centered">
+            <h2>Go from zero to a live HR workspace in 3 steps</h2>
+            <p className="muted">
+              Create your organization, sign up as Admin, and deploy HR and team members right away.
+            </p>
           </div>
 
           <div className="grid three">
             {LANDING_SEED.workflowSteps.map((item) => (
               <div className="card" key={item.step}>
                 <Pill tone="blue">Step {item.step}</Pill>
-                <h3 style={{ margin: '12px 0 6px', fontSize: 16 }}>{item.title}</h3>
+                <h3 style={{ margin: '12px 0 6px', fontSize: 17 }}>{item.title}</h3>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   {item.description}
                 </p>
               </div>
             ))}
           </div>
+
+          <div className="card keka-bottom-cta">
+            <div>
+              <h2 style={{ margin: '0 0 6px', fontSize: 22 }}>{LANDING_SEED.bottomCta.headline}</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                {LANDING_SEED.bottomCta.subheadline}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <a href="#create-org" className="btn">
+                {LANDING_SEED.bottomCta.primaryLabel} <ArrowRight size={16} />
+              </a>
+              <Link to="/signup" className="btn secondary">
+                {LANDING_SEED.bottomCta.secondaryLabel}
+              </Link>
+            </div>
+          </div>
         </div>
-      </section>
-
-      <section id="create-org" className="landing-container org-create-wrap">
-        <div className="org-intro">
-          <div className="hero-badge">
-            <Building2 size={14} />
-            <span>{LANDING_SEED.orgSetup.badge}</span>
-          </div>
-          <h2>{LANDING_SEED.orgSetup.headline}</h2>
-          <p>{LANDING_SEED.orgSetup.subheadline}</p>
-
-          <ul className="org-points">
-            {LANDING_SEED.orgSetup.points.map((point) => (
-              <li key={point}>
-                <Check size={16} color="var(--green)" />
-                <span>{point}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <form className="card org-form-card" onSubmit={handleSubmit}>
-          <h3 style={{ margin: '0 0 6px', fontSize: 19 }}>Create organization</h3>
-          <p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>
-            Enter your company name to continue to sign up.
-          </p>
-
-          <div className="field">
-            <label htmlFor="orgName">Organization name *</label>
-            <input
-              id="orgName"
-              value={orgName}
-              onChange={(e) => setOrgName(e.target.value)}
-              placeholder="e.g. Zyra Technologies"
-            />
-          </div>
-
-          {/*
-          <div className="field">
-            <label htmlFor="orgIndustry">Industry</label>
-            <select
-              id="orgIndustry"
-              value={industry}
-              onChange={(e) => setIndustry(e.target.value)}
-            >
-              {LANDING_SEED.orgSetup.industries.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </div>
-          */}
-
-          <div className="field">
-            <label htmlFor="teamSize">Team size</label>
-            <select
-              id="teamSize"
-              value={teamSize}
-              onChange={(e) => setTeamSize(e.target.value)}
-            >
-              {LANDING_SEED.orgSetup.teamSizes.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button className="btn" type="submit" style={{ width: '100%', marginTop: 4 }}>
-            {LANDING_SEED.orgSetup.submitLabel} <ArrowRight size={16} />
-          </button>
-
-          <p className="muted" style={{ textAlign: 'center', fontSize: 13, margin: '14px 0 0' }}>
-            {LANDING_SEED.authLabels.signInPrompt}{' '}
-            <Link to="/login" className="link-btn">
-              {LANDING_SEED.authLabels.signInLabel}
-            </Link>
-          </p>
-        </form>
       </section>
 
       <footer className="landing-footer">
@@ -269,7 +295,7 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="landing-footer-links">
-            <a href="#features">Features</a>
+            <a href="#modules">Modules</a>
             <a href="#portals">Portals</a>
             <a href="#workflow">How it works</a>
             <Link to="/login">{LANDING_SEED.authLabels.signInLabel}</Link>
