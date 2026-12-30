@@ -48,15 +48,6 @@ export default function LandingPage() {
               {LANDING_SEED.hero.secondaryCta}
             </Link>
           </div>
-
-          <div className="card unique-snapshot-bar">
-            {LANDING_SEED.hero.snapshotStats.map((stat) => (
-              <div key={stat.label} className="unique-snapshot-item">
-                <b>{stat.value}</b>
-                <span>{stat.label}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 

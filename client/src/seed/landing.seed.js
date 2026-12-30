@@ -13,11 +13,6 @@ export const LANDING_SEED = {
       'One clean workspace for teams, attendance, and daily operations — built to feel effortless on desktop and mobile.',
     primaryCta: 'Get started',
     secondaryCta: 'Sign in',
-    snapshotStats: [
-      { label: 'Setup time', value: '< 2 min' },
-      { label: 'Team experience', value: 'Web & Mobile' },
-      { label: 'Workspace', value: 'All-in-One' },
-    ],
   },
   pillarsHeader: {
     title: 'Designed for clarity, not clutter',
