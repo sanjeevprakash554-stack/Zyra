@@ -149,12 +149,10 @@ export default function LandingPage() {
         <div className="landing-section-head centered">
           <div className="hero-badge">
             <Layers size={14} />
-            <span>Core Modules</span>
+            <span>{LANDING_SEED.modulesHeader.badge}</span>
           </div>
-          <h2>One unified HRMS across every department</h2>
-          <p className="muted">
-            Switch between modules below to see how {LANDING_SEED.brandName} connects your team.
-          </p>
+          <h2>{LANDING_SEED.modulesHeader.title}</h2>
+          <p className="muted">{LANDING_SEED.modulesHeader.subtitle}</p>
         </div>
 
         <div className="keka-tabs" role="tablist" aria-label="HRMS module categories">
@@ -213,9 +211,9 @@ export default function LandingPage() {
       <section id="portals" className="keka-dark-band">
         <div className="landing-container">
           <div className="landing-section-head centered">
-            <h2 style={{ color: 'var(--white)' }}>Three role-based portals, zero confusion</h2>
+            <h2 style={{ color: 'var(--white)' }}>{LANDING_SEED.portalsHeader.title}</h2>
             <p style={{ color: 'var(--sidebar-link)', margin: 0 }}>
-              Every person sees only the tools and records meant for their role.
+              {LANDING_SEED.portalsHeader.subtitle}
             </p>
           </div>
 
@@ -249,10 +247,8 @@ export default function LandingPage() {
       <section id="workflow" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-head centered">
-            <h2>Go from zero to a live HR workspace in 3 steps</h2>
-            <p className="muted">
-              Create your organization, sign up as Admin, and deploy HR and team members right away.
-            </p>
+            <h2>{LANDING_SEED.workflowHeader.title}</h2>
+            <p className="muted">{LANDING_SEED.workflowHeader.subtitle}</p>
           </div>
 
           <div className="grid three">
