@@ -16,6 +16,7 @@ enum Role {
 enum EmploymentStatus {
   onboarding
   active
+  on_leave
   notice_period
   exited
 }
@@ -37,6 +38,7 @@ enum LeaveStatus {
   Pending
   Approved
   Rejected
+  Cancelled
 }
 
 enum PaymentType {
@@ -49,6 +51,7 @@ enum PaymentType {
 enum PaymentStatus {
   Pending
   Paid
+  Failed
 }
 
 enum MilestoneStatus {
@@ -72,6 +75,15 @@ model User {
   leavingDate              DateTime?
   resignationRequestedDate DateTime?
   employmentStatus         EmploymentStatus @default(active)
+  phone                    String?
+  employmentType           String?          @default("Full-time")
+  workLocation             String?          @default("Office")
+  managerName              String?
+  dateOfBirth              DateTime?
+  gender                   String?          @default("Prefer not to say")
+  address                  String?
+  emergencyContact         String?
+  avatarUrl                String?
   presentDays              Int              @default(0)
   paidLeaves               Int              @default(0)
   holidays                 Int              @default(0)
@@ -97,6 +109,17 @@ model User {
   passwordResetTokens PasswordResetToken[]
   sessions            UserSession[]
   auditLogs           AuditLog[]           @relation("AuditActor")
+  createdAnnouncements Announcement[]      @relation("AnnouncementCreator")
+  updatedAnnouncements Announcement[]      @relation("AnnouncementUpdater")
+  updatedSettings      SystemSetting[]     @relation("SystemSettingUpdater")
+  submittedExpenses    Expense[]           @relation("ExpenseSubmitter")
+  approvedExpenses     Expense[]           @relation("ExpenseApprover")
+  createdPayrollRuns   PayrollRun[]        @relation("PayrollRunCreator")
+  approvedPayrollRuns  PayrollRun[]        @relation("PayrollRunApprover")
+  payrollRunItems      PayrollRunItem[]    @relation("PayrollRunEmployee")
+  resolvedPayments     Payment[]           @relation("PaymentResolver")
+  uploadedDocuments    ProjectDocument[]   @relation("DocumentUploader")
+  reviewedLeaves       LeaveRequest[]      @relation("LeaveReviewer")
 
   @@index([departmentId])
   @@index([designationId])
@@ -146,15 +169,18 @@ model Project {
   createdAt    DateTime           @default(now())
   tasks        Task[]
   milestones   ProjectMilestone[]
+  documents    ProjectDocument[]
+  expenses     Expense[]
 }
 
 model ProjectMilestone {
-  id        Int             @id @default(autoincrement())
+  id        Int               @id @default(autoincrement())
   projectId Int
-  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   title     String
   amount    Float
-  status    MilestoneStatus @default(NotDue)
+  status    MilestoneStatus   @default(NotDue)
+  documents ProjectDocument[]
 }
 
 model Task {
@@ -173,26 +199,55 @@ model Task {
 }
 
 model LeaveRequest {
-  id         Int         @id @default(autoincrement())
-  userId     Int
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dates      String
-  reason     String      @default("—")
-  status     LeaveStatus @default(Pending)
-  reviewedBy String?
-  createdAt  DateTime    @default(now())
+  id                 Int         @id @default(autoincrement())
+  userId             Int
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leaveType          String      @default("Personal")
+  dates              String
+  startDate          DateTime?
+  endDate            DateTime?
+  days               Float?
+  reason             String      @default("—")
+  status             LeaveStatus @default(Pending)
+  reviewedBy         String?
+  reviewedById       Int?
+  reviewedByUser     User?       @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt         DateTime?
+  remark             String?
+  rejectionReason    String?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  balanceDeducted    Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @default(now()) @updatedAt
+
+  @@index([userId, status])
+  @@index([status, createdAt])
 }
 
 model Payment {
-  id        Int           @id @default(autoincrement())
-  userId    Int
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      PaymentType   @default(Salary)
-  amount    Float
-  dueDate   String
-  status    PaymentStatus @default(Pending)
-  paidAt    DateTime?
-  createdAt DateTime      @default(now())
+  id              Int              @id @default(autoincrement())
+  userId          Int
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            PaymentType      @default(Salary)
+  amount          Float
+  dueDate         String
+  status          PaymentStatus    @default(Pending)
+  paidAt          DateTime?
+  failureReason   String?
+  retryCount      Int              @default(0)
+  lastRetryAt     DateTime?
+  retryHistory    Json?
+  resolvedAt      DateTime?
+  resolvedById    Int?
+  resolvedBy      User?            @relation("PaymentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolutionNote  String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @default(now()) @updatedAt
+  payrollRunItems PayrollRunItem[]
+
+  @@index([status, createdAt])
+  @@index([userId, status])
 }
 
 model AttendanceViewLog {
@@ -340,6 +395,7 @@ model AuditLog {
   description String   @default("")
   recordId    String?
   status      String   @default("success") // success | failure
+  severity    String   @default("Information") // Information | Warning | Critical
   beforeState Json?
   afterState  Json?
   ipAddress   String?
@@ -351,5 +407,203 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([status, createdAt])
+  @@index([severity, createdAt])
   @@index([createdAt])
+}
+
+// ============================================================================
+// Phase 7.1 — Persistent Announcements
+// ============================================================================
+
+enum AnnouncementStatus {
+  Draft
+  Published
+  Archived
+}
+
+model Announcement {
+  id          Int                @id @default(autoincrement())
+  title       String
+  content     String
+  category    String             @default("General") // Policy | Event | Payroll | General | Urgent
+  audience    String             @default("All")     // All | HR | Employees | <department>
+  priority    String             @default("Normal")  // Low | Normal | High | Urgent
+  status      AnnouncementStatus @default(Draft)
+  pinned      Boolean            @default(false)
+  publishDate DateTime           @default(now())
+  expiryDate  DateTime?
+  createdById Int?
+  createdBy   User?              @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById Int?
+  updatedBy   User?              @relation("AnnouncementUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([status, pinned, publishDate])
+  @@index([category, status])
+  @@index([audience, status])
+  @@index([expiryDate])
+}
+
+// ============================================================================
+// Phase 7 — Complete Admin Database Persistence (Additive)
+// ============================================================================
+
+model SystemSetting {
+  id                            Int      @id @default(autoincrement())
+  key                           String   @unique @default("default")
+  organizationName              String   @default("Zyra")
+  industry                      String   @default("Information Technology")
+  teamSize                      String   @default("1–20")
+  supportEmail                  String   @default("support@zyra.demo")
+  address                       String   @default("")
+  timezone                      String   @default("Asia/Kolkata")
+  currency                      String   @default("INR")
+  workingDaysPerMonth           Int      @default(26)
+  workingHoursPerDay            Float    @default(8)
+  shiftStart                    String   @default("09:00")
+  shiftEnd                      String   @default("18:00")
+  lateGraceMinutes              Int      @default(15)
+  weeklyOffDays                 String[] @default(["Sun"])
+  casualLeaveQuota              Int      @default(8)
+  medicalLeaveQuota             Int      @default(6)
+  annualLeaveQuota              Int      @default(12)
+  leaveApprovalRequired         Boolean  @default(true)
+  payCycleDay                   Int      @default(30)
+  reimbursementApprovalRequired Boolean  @default(true)
+  announcementNotifications     Boolean  @default(true)
+  payrollNotifications          Boolean  @default(true)
+  leaveDecisionNotifications    Boolean  @default(true)
+  sessionTimeoutMinutes         Int      @default(60)
+  mandatoryAttendanceAudit      Boolean  @default(true)
+  updatedById                   Int?
+  updatedBy                     User?    @relation("SystemSettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+}
+
+enum ExpenseStatus {
+  Draft
+  Pending
+  Approved
+  Rejected
+  Paid
+}
+
+model Expense {
+  id              Int           @id @default(autoincrement())
+  title           String
+  description     String        @default("")
+  category        String        @default("Operations")
+  vendor          String        @default("")
+  amount          Float
+  expenseDate     DateTime      @default(now())
+  status          ExpenseStatus @default(Draft)
+  submittedById   Int?
+  submittedBy     User?         @relation("ExpenseSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  projectId       Int?
+  project         Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  documentRef     String?
+  approvedById    Int?
+  approvedBy      User?         @relation("ExpenseApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, expenseDate])
+  @@index([category, status])
+  @@index([projectId])
+  @@index([submittedById])
+}
+
+enum PayrollRunStatus {
+  Draft
+  Processing
+  Approved
+  Completed
+  Cancelled
+}
+
+model PayrollRun {
+  id              Int              @id @default(autoincrement())
+  period          String           @unique // YYYY-MM
+  monthLabel      String                   // e.g. December 2026
+  month           Int
+  year            Int
+  employeeCount   Int              @default(0)
+  workingDays     Int              @default(26)
+  grossTotal      Float            @default(0)
+  deductionsTotal Float            @default(0)
+  netTotal        Float            @default(0)
+  paidCount       Int              @default(0)
+  pendingCount    Int              @default(0)
+  failedCount     Int              @default(0)
+  status          PayrollRunStatus @default(Draft)
+  notes           String?
+  createdById     Int?
+  createdBy       User?            @relation("PayrollRunCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById    Int?
+  approvedBy      User?            @relation("PayrollRunApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  processedAt     DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  items           PayrollRunItem[]
+
+  @@unique([year, month])
+  @@index([status, createdAt])
+}
+
+model PayrollRunItem {
+  id            Int           @id @default(autoincrement())
+  payrollRunId  Int
+  payrollRun    PayrollRun    @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  userId        Int?
+  user          User?         @relation("PayrollRunEmployee", fields: [userId], references: [id], onDelete: SetNull)
+  employeeCode  String
+  employeeName  String
+  department    String        @default("Unassigned")
+  designation   String        @default("—")
+  baseSalary    Float         @default(0)
+  payableDays   Float         @default(0)
+  proratedBasic Float         @default(0)
+  allowances    Float         @default(0)
+  grossSalary   Float         @default(0)
+  pfDeduction   Float         @default(0)
+  profTax       Float         @default(0)
+  deductions    Float         @default(0)
+  netSalary     Float         @default(0)
+  status        PaymentStatus @default(Pending)
+  paymentId     Int?
+  payment       Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  note          String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([payrollRunId, userId])
+  @@index([payrollRunId, status])
+  @@index([userId])
+}
+
+model ProjectDocument {
+  id            Int               @id @default(autoincrement())
+  projectId     Int
+  project       Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId   Int?
+  milestone     ProjectMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  originalName  String
+  storedName    String            @unique
+  mimeType      String
+  sizeBytes     Int
+  storagePath   String
+  storageDriver String            @default("local") // local (dev/single-instance) | s3 | r2
+  uploadedById  Int?
+  uploadedBy    User?             @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([projectId, createdAt])
+  @@index([milestoneId])
+  @@index([uploadedById])
 }

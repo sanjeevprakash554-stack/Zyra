@@ -21,6 +21,7 @@ import {
   PERMISSION_ACTIONS,
   PERMISSION_MODULES,
 } from '../../../seed/admin.seed';
+import { csvEscape } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -38,11 +39,6 @@ function accessTone(status) {
   if (status === 'Active') return 'green';
   if (status === 'Revoked') return 'red';
   return 'orange';
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export default function AdminUsersPage() {

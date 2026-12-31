@@ -24,6 +24,7 @@ const PERMISSION_MODULES = [
   'Tasks & Projects',
   'Finance & Payroll',
   'Reports & Analytics',
+  'Announcements',
   'Audit Logs',
   'User Management',
   'Settings',
@@ -208,19 +209,21 @@ function buildPresetPermissionKeys(level) {
     } else if (level === 'finance') {
       actions = ['Finance & Payroll', 'Reports & Analytics'].includes(mod)
         ? ['View', 'Create', 'Edit', 'Approve', 'Export']
-        : ['Dashboard', 'Attendance', 'Employee Management'].includes(mod)
+        : ['Dashboard', 'Attendance', 'Employee Management', 'Announcements'].includes(mod)
           ? ['View']
           : [];
     } else if (level === 'manager') {
       actions = ['Dashboard', 'Attendance', 'Leave Management', 'Tasks & Projects'].includes(mod)
         ? ['View', 'Create', 'Edit', 'Approve']
-        : ['Employee Management', 'Departments', 'Designations', 'Reports & Analytics'].includes(mod)
+        : ['Employee Management', 'Departments', 'Designations', 'Reports & Analytics', 'Announcements'].includes(mod)
           ? ['View']
           : [];
     } else {
       actions = ['Dashboard', 'Attendance', 'Leave Management', 'Tasks & Projects'].includes(mod)
         ? ['View', 'Create']
-        : [];
+        : mod === 'Announcements'
+          ? ['View']
+          : [];
     }
     for (const action of actions) {
       keys.push(`${mod}:${action}`);
@@ -515,6 +518,24 @@ async function runPhase6Backfill(prisma) {
 
     if (roleWasCreated || existingCount === 0) {
       const permKeys = buildPresetPermissionKeys(role.preset);
+      const data = permKeys
+        .map((k) => permByKey.get(k))
+        .filter(Boolean)
+        .map((perm) => ({ roleId: roleRec.id, permissionId: perm.id }));
+
+      if (data.length > 0) {
+        const res = await prisma.rolePermission.createMany({
+          data,
+          skipDuplicates: true,
+        });
+        summary.rolePermissionsEnsured += res.count || 0;
+      }
+    } else if (summary.permissionsCreated > 0 && role.isSystem) {
+      // Idempotently grant newly added Phase 7.1+ permissions to built-in system roles
+      // only when new Permission rows were created, without overwriting existing custom grants.
+      const permKeys = buildPresetPermissionKeys(role.preset).filter((k) =>
+        k.startsWith('Announcements:')
+      );
       const data = permKeys
         .map((k) => permByKey.get(k))
         .filter(Boolean)

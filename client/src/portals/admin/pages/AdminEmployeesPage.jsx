@@ -19,6 +19,7 @@ import { BRAND } from '../../../config/brand';
 import { ROLE_SHORT_LABELS } from '../../../config/roles';
 import { EMPLOYEE_STATUS_OPTIONS } from '../../../seed/admin.seed';
 import { formatDateIN } from '../../../utils/dateTime';
+import { csvEscape } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import Pill from '../../../components/ui/Pill';
@@ -36,11 +37,6 @@ function getStatusTone(status) {
   if (status === 'Active') return 'green';
   if (status === 'On Leave') return 'orange';
   return 'red';
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export default function AdminEmployeesPage() {

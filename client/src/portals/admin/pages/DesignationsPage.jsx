@@ -15,6 +15,7 @@ import {
 import { BRAND } from '../../../config/brand';
 import { DESIGNATION_LEVEL_OPTIONS } from '../../../seed/admin.seed';
 import { formatINR } from '../../../utils/payroll';
+import { csvEscape } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -25,11 +26,6 @@ import EmptyState from '../components/EmptyState';
 import ConfirmModal from '../components/ConfirmModal';
 import DesignationModal from '../components/DesignationModal';
 import { useAdminStore } from '../services/adminStore';
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 export default function DesignationsPage() {
   const {

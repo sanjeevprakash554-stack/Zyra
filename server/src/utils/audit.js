@@ -1,7 +1,7 @@
 const prisma = require('../config/db');
 
 const SENSITIVE_KEY_PATTERN =
-  /pass(word)?|pwd|secret|token|jwt|hash|cookie|authorization|smtp|credential|api[-_]?key|sessionid|\bsid\b/i;
+  /pass(word)?|pwd|secret|token|jwt|hash|cookie|authorization|smtp|credential|api[-_]?key|private[-_]?key|document[-_]?content|bank[-_]?account|account[-_]?number|card[-_]?number|\bcvv\b|sessionid|\bsid\b/i;
 
 const MAX_SANITIZE_DEPTH = 6;
 
@@ -51,6 +51,35 @@ function extractRequestMeta(req) {
   };
 }
 
+const VALID_AUDIT_SEVERITIES = new Set(['Information', 'Warning', 'Critical']);
+
+const CRITICAL_ACTION_PATTERN =
+  /login\s*(failed|blocked)|account\s*deactivated|sessions?\s*revoked|password\s*reset|permissions?\s*updated|role\s*deleted|user\s*role\s*changed|access\s*revoked/i;
+const WARNING_ACTION_PATTERN =
+  /archived|rejected|cancelled|deactivated|revoked|failed|reset|settings|updated/i;
+
+function classifyAuditSeverity({ module = '', action = '', status = 'success', severity = null } = {}) {
+  if (severity && VALID_AUDIT_SEVERITIES.has(severity)) {
+    return severity;
+  }
+  const mod = String(module || '').trim();
+  const act = String(action || '').trim();
+
+  if (CRITICAL_ACTION_PATTERN.test(act)) return 'Critical';
+  if (mod === 'Security' && status === 'failure') return 'Critical';
+  if (act === 'Deleted' && ['Employees', 'Departments', 'Designations', 'User & Roles'].includes(mod)) {
+    return 'Critical';
+  }
+  if (mod === 'Settings' && act === 'Reset') return 'Critical';
+
+  if (status === 'failure') return 'Warning';
+  if (mod === 'Settings' && WARNING_ACTION_PATTERN.test(act)) return 'Warning';
+  if (/archived|rejected|cancelled|deactivated|revoked|failed|deleted|retried|\binactive\b/i.test(act)) {
+    return 'Warning';
+  }
+  return 'Information';
+}
+
 function buildAuditData({
   req = null,
   actor = null,
@@ -63,10 +92,18 @@ function buildAuditData({
   beforeState = null,
   afterState = null,
   status = 'success',
+  severity = null,
   metadata = null,
 }) {
   const reqMeta = extractRequestMeta(req);
   const resolvedActor = actor || req?.user || null;
+  const resolvedStatus = status === 'failure' ? 'failure' : 'success';
+  const resolvedSeverity = classifyAuditSeverity({
+    module,
+    action,
+    status: resolvedStatus,
+    severity,
+  });
 
   return {
     actorId: resolvedActor?.id ? Number(resolvedActor.id) : null,
@@ -79,7 +116,8 @@ function buildAuditData({
     entityType: entityType ? String(entityType).slice(0, 60) : null,
     description: String(description || '').slice(0, 500),
     recordId: recordId !== null && recordId !== undefined && recordId !== '' ? String(recordId).slice(0, 80) : null,
-    status: status === 'failure' ? 'failure' : 'success',
+    status: resolvedStatus,
+    severity: resolvedSeverity,
     beforeState: beforeState !== null && beforeState !== undefined ? sanitizeAuditValue(beforeState) : undefined,
     afterState: afterState !== null && afterState !== undefined ? sanitizeAuditValue(afterState) : undefined,
     ipAddress: reqMeta.ipAddress,
@@ -111,11 +149,16 @@ async function logSecurityAudit(payload) {
   }
 }
 
+const logAuditEvent = writeAuditLog;
+
 module.exports = {
   SENSITIVE_KEY_PATTERN,
+  VALID_AUDIT_SEVERITIES,
+  classifyAuditSeverity,
   sanitizeAuditValue,
   extractRequestMeta,
   buildAuditData,
   writeAuditLog,
+  logAuditEvent,
   logSecurityAudit,
 };

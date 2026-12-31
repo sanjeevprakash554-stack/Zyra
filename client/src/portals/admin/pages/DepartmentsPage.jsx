@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../../../config/brand';
 import { formatINR } from '../../../utils/payroll';
+import { csvEscape } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -25,11 +26,6 @@ import ConfirmModal from '../components/ConfirmModal';
 import EmployeeAvatar from '../components/EmployeeAvatar';
 import DepartmentModal from '../components/DepartmentModal';
 import { useAdminStore } from '../services/adminStore';
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 export default function DepartmentsPage() {
   const {

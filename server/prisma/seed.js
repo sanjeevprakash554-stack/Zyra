@@ -9,6 +9,12 @@ async function main() {
   console.log(`Seeding ${ENV.APP_NAME} HRMS database...`);
 
   await prisma.auditLog.deleteMany();
+  await prisma.announcement.deleteMany();
+  await prisma.projectDocument.deleteMany();
+  await prisma.payrollRunItem.deleteMany();
+  await prisma.payrollRun.deleteMany();
+  await prisma.expense.deleteMany();
+  await prisma.systemSetting.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.passwordResetToken.deleteMany();
   await prisma.attendanceViewLog.deleteMany();

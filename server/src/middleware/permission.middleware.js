@@ -10,6 +10,7 @@ const PERMISSION_MODULES = Object.freeze([
   'Tasks & Projects',
   'Finance & Payroll',
   'Reports & Analytics',
+  'Announcements',
   'Audit Logs',
   'User Management',
   'Settings',

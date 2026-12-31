@@ -437,7 +437,9 @@ export default function AdminDashboardPage() {
           <div className="section-head">
             <div className="admin-card-title-group">
               <h2>Announcements</h2>
-              <small>Published notices · synced live (session only)</small>
+              <small>
+                Published notices · synced live ({dataMode === 'api' ? 'API / Database' : 'session only'})
+              </small>
             </div>
             <button
               type="button"

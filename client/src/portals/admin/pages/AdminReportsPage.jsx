@@ -17,6 +17,7 @@ import {
   buildAdminAttendanceRecords,
 } from '../../../seed/admin.seed';
 import { formatINR } from '../../../utils/payroll';
+import { csvEscape, downloadCsv } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -39,21 +40,6 @@ function formatCompactINR(value) {
   if (abs >= 100000) return `${prefix}₹${(abs / 100000).toFixed(1)}L`;
   if (abs >= 1000) return `${prefix}₹${Math.round(abs / 1000)}K`;
   return formatINR(value);
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(csv, filename) {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function shortDeptLabel(name = '') {

@@ -52,7 +52,7 @@ export const adminNavItems = [
   {
     path: '/app/admin/designations',
     label: 'Designations',
-    shortLabel: 'Roles',
+    shortLabel: 'Titles',
     icon: Award,
     roles: [ROLES.ADMIN],
   },
@@ -100,8 +100,8 @@ export const adminNavItems = [
   },
   {
     path: '/app/audit',
-    label: 'View Log',
-    shortLabel: 'Log',
+    label: 'Audit Logs',
+    shortLabel: 'Audit',
     icon: Eye,
     roles: [ROLES.ADMIN],
   },

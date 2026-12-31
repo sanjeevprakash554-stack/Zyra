@@ -1,8 +1,26 @@
 const express = require('express');
+const multer = require('multer');
 const asyncHandler = require('../../utils/asyncHandler');
 const authMiddleware = require('../../middleware/auth.middleware');
 const { requirePermission } = require('../../middleware/permission.middleware');
+const { MAX_DOCUMENT_BYTES } = require('../../utils/fileStorage');
 const adminController = require('./admin.controller');
+const phase7Controller = require('./adminPhase7.controller');
+
+const docUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 },
+});
+
+function handleSingleDocUpload(req, res, next) {
+  docUpload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'File must be smaller than 10 MB.' });
+    }
+    return res.status(400).json({ error: err.message || 'File upload failed.' });
+  });
+}
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -57,19 +75,56 @@ router.get('/attendance/:userId/history', requirePermission('Attendance', 'View'
 
 router.get('/leaves/balances', requirePermission('Leave Management', 'View'), asyncHandler(adminController.getLeaveBalances));
 router.get('/leaves', requirePermission('Leave Management', 'View'), asyncHandler(adminController.getLeaves));
+router.patch('/leaves/:id/details', requirePermission('Leave Management', 'Edit'), asyncHandler(phase7Controller.patchLeaveDetails));
+router.post('/leaves/:id/cancel', requirePermission('Leave Management', 'Approve'), asyncHandler(phase7Controller.postCancelLeave));
 router.patch('/leaves/:id', requirePermission('Leave Management', 'Approve'), asyncHandler(adminController.patchLeave));
 
 router.get('/payroll-summary', requirePermission('Finance & Payroll', 'View'), asyncHandler(adminController.getPayrollSummary));
+router.get('/payroll-runs', requirePermission('Finance & Payroll', 'View'), asyncHandler(phase7Controller.getPayrollRuns));
+router.get('/payroll-runs/:id', requirePermission('Finance & Payroll', 'View'), asyncHandler(phase7Controller.getPayrollRun));
+router.post('/payroll-runs', requirePermission('Finance & Payroll', 'Create'), asyncHandler(phase7Controller.postPayrollRun));
+router.patch('/payroll-runs/:id/status', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.patchPayrollRunStatus));
+
+router.get('/payments/failed', requirePermission('Finance & Payroll', 'View'), asyncHandler(phase7Controller.getFailedPayments));
 router.get('/payments', requirePermission('Finance & Payroll', 'View'), asyncHandler(adminController.getPayments));
+router.post('/payments/:id/retry', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.postRetryPayment));
+router.post('/payments/:id/resolve', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.postResolvePayment));
 router.patch('/payments/:id/status', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(adminController.patchPaymentStatus));
+
+router.get('/expenses', requirePermission('Finance & Payroll', 'View'), asyncHandler(phase7Controller.getExpenses));
+router.get('/expenses/:id', requirePermission('Finance & Payroll', 'View'), asyncHandler(phase7Controller.getExpense));
+router.post('/expenses', requirePermission('Finance & Payroll', 'Create'), asyncHandler(phase7Controller.postExpense));
+router.patch('/expenses/:id', requirePermission('Finance & Payroll', 'Edit'), asyncHandler(phase7Controller.patchExpense));
+router.post('/expenses/:id/submit', requirePermission('Finance & Payroll', 'Edit'), asyncHandler(phase7Controller.postSubmitExpense));
+router.post('/expenses/:id/approve', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.postApproveExpense));
+router.post('/expenses/:id/reject', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.postRejectExpense));
+router.post('/expenses/:id/mark-paid', requirePermission('Finance & Payroll', 'Approve'), asyncHandler(phase7Controller.postMarkExpensePaid));
+
+router.get('/settings', requirePermission('Settings', 'View'), asyncHandler(phase7Controller.getSystemSettings));
+router.put('/settings', requirePermission('Settings', 'Edit'), asyncHandler(phase7Controller.putSystemSettings));
+router.post('/settings/reset', requirePermission('Settings', 'Edit'), asyncHandler(phase7Controller.postResetSystemSettings));
 
 router.get('/reports/overview', requirePermission('Reports & Analytics', 'View'), asyncHandler(adminController.getReportsOverview));
 router.get('/reports/departments', requirePermission('Reports & Analytics', 'View'), asyncHandler(adminController.getReportsDepartments));
 
 router.get('/projects', requirePermission('Tasks & Projects', 'View'), asyncHandler(adminController.getProjects));
+router.get('/projects/:projectId/documents', requirePermission('Tasks & Projects', 'View'), asyncHandler(phase7Controller.getProjectDocuments));
+router.post('/projects/:projectId/documents', requirePermission('Finance & Payroll', 'Edit'), handleSingleDocUpload, asyncHandler(phase7Controller.postProjectDocument));
+router.get('/documents/:documentId/download', requirePermission('Tasks & Projects', 'View'), asyncHandler(phase7Controller.downloadProjectDocument));
+router.delete('/documents/:documentId', requirePermission('Finance & Payroll', 'Delete'), asyncHandler(phase7Controller.deleteProjectDocument));
 router.patch('/milestones/:id', requirePermission('Finance & Payroll', 'Edit'), asyncHandler(adminController.patchMilestone));
 router.get('/company-finance', requirePermission('Finance & Payroll', 'View'), asyncHandler(adminController.getCompanyFinance));
+router.get('/announcements', requirePermission('Announcements', 'View'), asyncHandler(adminController.getAnnouncements));
+router.get('/announcements/:id', requirePermission('Announcements', 'View'), asyncHandler(adminController.getAnnouncement));
+router.post('/announcements', requirePermission('Announcements', 'Create'), asyncHandler(adminController.postAnnouncement));
+router.patch('/announcements/:id/pin', requirePermission('Announcements', 'Edit'), asyncHandler(adminController.patchPinAnnouncement));
+router.post('/announcements/:id/publish', requirePermission('Announcements', 'Edit'), asyncHandler(adminController.postPublishAnnouncement));
+router.post('/announcements/:id/archive', requirePermission('Announcements', 'Edit'), asyncHandler(adminController.postArchiveAnnouncement));
+router.patch('/announcements/:id', requirePermission('Announcements', 'Edit'), asyncHandler(adminController.patchAnnouncement));
+router.delete('/announcements/:id', requirePermission('Announcements', 'Delete'), asyncHandler(adminController.deleteAnnouncement));
+
 router.get('/audit-logs', requirePermission('Audit Logs', 'View'), asyncHandler(adminController.getAuditLogs));
+router.get('/audit-logs/export', requirePermission('Audit Logs', 'Export'), asyncHandler(adminController.exportAuditLogs));
 router.get('/audit-logs/:id', requirePermission('Audit Logs', 'View'), asyncHandler(adminController.getAuditLog));
 router.get('/view-logs', requirePermission('Audit Logs', 'View'), asyncHandler(adminController.getViewLogs));
 

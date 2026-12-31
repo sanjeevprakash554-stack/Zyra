@@ -18,6 +18,7 @@ import {
   ATTENDANCE_STATUS_OPTIONS,
   buildAdminAttendanceRecords,
 } from '../../../seed/admin.seed';
+import { csvEscape } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import Pill from '../../../components/ui/Pill';
@@ -34,11 +35,6 @@ function getStatusTone(status) {
   if (status === 'Present') return 'green';
   if (status === 'Late' || status === 'On Leave' || status === 'Half Day') return 'orange';
   return 'red';
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export default function AdminAttendancePage() {

@@ -19,6 +19,7 @@ import {
   INITIAL_ATTENDANCE_MONTHLY_TREND,
   INITIAL_COMPANY_EXPENSES,
   INITIAL_CUSTOM_ROLES,
+  INITIAL_DEMO_AUDIT_LOGS,
   INITIAL_DEPARTMENTS,
   INITIAL_DESIGNATIONS,
   INITIAL_FINANCE_MONTHLY_TREND,
@@ -30,15 +31,19 @@ import {
 } from '../../../seed/admin.seed';
 import { calculateGrossSalary } from '../../../utils/payroll';
 import {
+  archiveAdminAnnouncement,
+  createAdminAnnouncement,
   createAdminDepartment,
   createAdminDesignation,
   createAdminEmployee,
   createAdminInvitation,
   createAdminRole,
+  deleteAdminAnnouncement,
   deleteAdminDepartment,
   deleteAdminDesignation,
   deleteAdminEmployee,
   deleteAdminRole,
+  fetchAdminAnnouncements,
   fetchAdminAttendance,
   fetchAdminAuditLogs,
   fetchAdminDashboard,
@@ -52,14 +57,23 @@ import {
   fetchAdminPayrollSummary,
   fetchAdminPermissions,
   fetchAdminRoles,
+  fetchAdminSettings,
+  fetchAdminExpenses,
+  fetchAdminPayrollRuns,
+  fetchFailedPayments,
   fetchAdminUserSessions,
   fetchAdminViewLogs,
   isApiMode,
+  publishAdminAnnouncement,
   requestAdminPasswordReset,
+  resetAdminSettingsApi,
   reviewAdminLeave,
   revokeAdminInvitation,
   revokeAdminSession,
   revokeAllAdminUserSessions,
+  saveAdminSettingsApi,
+  togglePinAdminAnnouncement,
+  updateAdminAnnouncement,
   updateAdminDepartment,
   updateAdminDepartmentStatus,
   updateAdminDesignation,
@@ -110,6 +124,24 @@ function parseAuditTimestamp(value, fallbackId = 0) {
   if (Number.isFinite(parsed)) return parsed;
   if (typeof fallbackId === 'number' && fallbackId > 1000000000000) return fallbackId;
   return 0;
+}
+
+function classifyDemoAuditSeverity(module = '', action = '', status = 'success') {
+  const mod = String(module || '').trim();
+  const act = String(action || '').trim();
+  if (/login\s*(failed|blocked)|account\s*deactivated|sessions?\s*revoked|password\s*reset|permissions?\s*updated|role\s*deleted|user\s*role\s*changed|access\s*revoked/i.test(act)) {
+    return 'Critical';
+  }
+  if (mod === 'Settings' && act === 'Reset') return 'Critical';
+  if (act === 'Deleted' && ['Employees', 'Departments', 'Designations', 'User & Roles'].includes(mod)) {
+    return 'Critical';
+  }
+  if (status === 'failure') return 'Warning';
+  if (mod === 'Settings' && /updated|reset/i.test(act)) return 'Warning';
+  if (/archived|rejected|cancelled|deactivated|revoked|failed|deleted|retried|\binactive\b/i.test(act)) {
+    return 'Warning';
+  }
+  return 'Information';
 }
 
 function normalizeMilestoneStatus(status) {
@@ -168,28 +200,61 @@ export function AdminProvider({ children }) {
     totalPages: 1,
   });
   const [auditLogsLoading, setAuditLogsLoading] = useState(false);
+  const [auditLogsError, setAuditLogsError] = useState('');
+  const [auditAvailableActions, setAuditAvailableActions] = useState([]);
+  const [auditLogPermissions, setAuditLogPermissions] = useState(() =>
+    isApiMode() ? { view: false, export: false } : { view: true, export: true }
+  );
   const [projectDocs, setProjectDocs] = useState(() =>
     isApiMode() ? {} : demoProjectDocsCache
   );
   const [announcements, setAnnouncements] = useState(() => {
+    if (isApiMode()) {
+      return [];
+    }
     if (Array.isArray(demoAnnouncementsCache)) {
       return demoAnnouncementsCache;
     }
     demoAnnouncementsCache = INITIAL_ANNOUNCEMENTS;
     return INITIAL_ANNOUNCEMENTS;
   });
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false);
+  const [announcementsError, setAnnouncementsError] = useState('');
+  const [announcementCounts, setAnnouncementCounts] = useState(null);
+  const [announcementPermissions, setAnnouncementPermissions] = useState(() =>
+    isApiMode()
+      ? { view: true, create: false, edit: false, delete: false }
+      : { view: true, create: true, edit: true, delete: true }
+  );
+  const [announcementPagination, setAnnouncementPagination] = useState({
+    page: 1,
+    pageSize: 25,
+    total: 0,
+    totalPages: 1,
+  });
   const [systemSettings, setSystemSettings] = useState(() => {
-    if (demoSystemSettingsCache) {
-      return demoSystemSettingsCache;
-    }
-    const initial = {
+    const defaults = {
       ...INITIAL_SYSTEM_SETTINGS,
       organizationName: organizationName || INITIAL_SYSTEM_SETTINGS.organizationName,
       mandatoryAttendanceAudit: true,
     };
-    demoSystemSettingsCache = initial;
-    return initial;
+    if (isApiMode()) {
+      return defaults;
+    }
+    if (demoSystemSettingsCache) {
+      return demoSystemSettingsCache;
+    }
+    demoSystemSettingsCache = defaults;
+    return defaults;
   });
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
+  const [settingsPermissions, setSettingsPermissions] = useState(() =>
+    isApiMode() ? { view: true, edit: false } : { view: true, edit: true }
+  );
+  const [apiExpenses, setApiExpenses] = useState(null);
+  const [apiPayrollRuns, setApiPayrollRuns] = useState(null);
+  const [apiFailedPayments, setApiFailedPayments] = useState(null);
   const [rawDepartments, setRawDepartments] = useState(() => {
     if (isApiMode()) {
       return [];
@@ -285,7 +350,9 @@ export function AdminProvider({ children }) {
   }, [projectDocs]);
 
   useEffect(() => {
-    demoAnnouncementsCache = announcements;
+    if (!isApiMode()) {
+      demoAnnouncementsCache = announcements;
+    }
   }, [announcements]);
 
   useEffect(() => {
@@ -293,7 +360,9 @@ export function AdminProvider({ children }) {
   }, [adminAuditTrail]);
 
   useEffect(() => {
-    demoSystemSettingsCache = systemSettings;
+    if (!isApiMode()) {
+      demoSystemSettingsCache = systemSettings;
+    }
   }, [systemSettings]);
 
   useEffect(() => {
@@ -329,20 +398,35 @@ export function AdminProvider({ children }) {
   }, [demoAdminInvites]);
 
   const logAdminAudit = useCallback(
-    ({ module = 'General', action = 'Updated', target = '—', description = '', recordId = '', persistence = 'Session only' }) => {
+    ({
+      module = 'General',
+      action = 'Updated',
+      target = '—',
+      description = '',
+      recordId = '',
+      status = 'success',
+      severity = null,
+      persistence = 'Session only',
+    }) => {
       const actor = user?.fullName || user?.firstName || 'Admin';
+      const actorRole = user?.role || 'admin';
       const now = Date.now();
+      const resolvedStatus = status === 'failure' ? 'failure' : 'success';
       const entry = {
         id: now + Math.random(),
         sortTs: now,
         timestamp: new Date(now).toLocaleString('en-IN'),
         actor,
-        role: 'Admin',
+        actorEmail: user?.email || null,
+        actorRole,
+        role: actorRole,
         module,
         action,
         target,
         description,
         recordId: recordId ? String(recordId) : '',
+        status: resolvedStatus,
+        severity: severity || classifyDemoAuditSeverity(module, action, resolvedStatus),
         persistence,
       };
       setAdminAuditTrail((prev) => [entry, ...prev]);
@@ -365,7 +449,9 @@ export function AdminProvider({ children }) {
           res.logs.map((log) => ({
             id: log.id,
             viewer: log.viewer?.fullName || log.viewerRole || 'Admin',
+            viewerRole: log.viewerRole || 'admin',
             target: log.targetUser?.fullName || 'Employee',
+            resource: log.resource || 'Attendance History',
             timestamp: log.viewedAt
               ? new Date(log.viewedAt).toLocaleString('en-IN')
               : '—',
@@ -388,19 +474,33 @@ export function AdminProvider({ children }) {
     async (params = {}) => {
       if (!isApiMode() || !token) {
         setApiAuditLogs(null);
+        setAuditLogsError('');
         return true;
       }
       setAuditLogsLoading(true);
+      setAuditLogsError('');
       try {
         const res = await fetchAdminAuditLogs(params, token);
         setApiAuditLogs(Array.isArray(res?.logs) ? res.logs : []);
+        if (Array.isArray(res?.availableActions)) {
+          setAuditAvailableActions(res.availableActions);
+        }
+        if (res?.permissions) {
+          setAuditLogPermissions(res.permissions);
+        }
         if (res?.pagination) {
           setApiAuditPagination(res.pagination);
         }
         setLastRefreshed(new Date());
         return true;
       } catch (err) {
-        showToast(err.message || 'Unable to load audit logs from server');
+        setApiAuditLogs([]);
+        const msg = err.message || 'Unable to load audit logs from server';
+        setAuditLogsError(msg);
+        if (/forbidden|permission|unauthorized|denied/i.test(msg)) {
+          setAuditLogPermissions({ view: false, export: false });
+        }
+        showToast(msg);
         return false;
       } finally {
         setAuditLogsLoading(false);
@@ -974,17 +1074,26 @@ export function AdminProvider({ children }) {
     if (!isApiMode() || !token) {
       setApiPayrollRows(null);
       setApiPayments(null);
+      setApiExpenses(null);
+      setApiPayrollRuns(null);
+      setApiFailedPayments(null);
       setLastRefreshed(new Date());
       return true;
     }
     setFinanceLoading(true);
     try {
-      const [payrollRes, paymentsRes] = await Promise.all([
+      const [payrollRes, paymentsRes, expensesRes, runsRes, failedRes] = await Promise.all([
         fetchAdminPayrollSummary(token),
         fetchAdminPayments(token),
+        fetchAdminExpenses({}, token).catch(() => null),
+        fetchAdminPayrollRuns(token).catch(() => null),
+        fetchFailedPayments({ includeResolved: 'true' }, token).catch(() => null),
       ]);
       setApiPayrollRows(Array.isArray(payrollRes?.rows) ? payrollRes.rows : []);
       setApiPayments(Array.isArray(paymentsRes?.payments) ? paymentsRes.payments : []);
+      if (expensesRes && Array.isArray(expensesRes.expenses)) setApiExpenses(expensesRes.expenses);
+      if (runsRes && Array.isArray(runsRes.runs)) setApiPayrollRuns(runsRes.runs);
+      if (failedRes && Array.isArray(failedRes.payments)) setApiFailedPayments(failedRes.payments);
       setLastRefreshed(new Date());
       return true;
     } catch (err) {
@@ -1056,13 +1165,12 @@ export function AdminProvider({ children }) {
       const cleanNote = String(note || '').trim();
 
       if (isApiMode() && token && target.paymentId) {
-        if (nextStatus === 'Failed') {
-          showToast(
-            `${target.fullName}'s Failed status saved in session only (DB schema supports Paid/Pending).`
-          );
-        } else {
-          await updateAdminPaymentStatus(target.paymentId, nextStatus, token);
-        }
+        await updateAdminPaymentStatus(
+          target.paymentId,
+          nextStatus,
+          token,
+          nextStatus === 'Failed' ? cleanNote || 'Marked failed by Admin' : cleanNote
+        );
       }
 
       setPayrollStatusOverrides((prev) => ({
@@ -1080,21 +1188,19 @@ export function AdminProvider({ children }) {
       logFinanceAudit(
         `Payroll ${nextStatus}`,
         `${target.fullName} (${target.employeeCode})`,
-        cleanNote ||
-          (isApiMode() && nextStatus === 'Failed'
-            ? 'Session-only Failed status (not persisted in DB enum)'
-            : `Net salary status updated to ${nextStatus}`)
+        cleanNote || `Net salary status updated to ${nextStatus}`
       );
-      if (!(isApiMode() && token && target.paymentId && nextStatus === 'Failed')) {
-        showToast(`${target.fullName}'s payroll marked as ${nextStatus}`);
+      showToast(`${target.fullName}'s payroll marked as ${nextStatus}`);
+      if (isApiMode() && token) {
+        await refreshPayrollFinance();
       }
       return true;
     },
-    [payrollRows, token, logFinanceAudit, showToast]
+    [payrollRows, token, logFinanceAudit, showToast, refreshPayrollFinance]
   );
 
   const updateAdminPaymentRecordStatus = useCallback(
-    async (paymentId, nextStatus) => {
+    async (paymentId, nextStatus, failureReason = '') => {
       if (!['Paid', 'Pending', 'Failed'].includes(nextStatus)) {
         throw new Error('Invalid payment status');
       }
@@ -1103,16 +1209,13 @@ export function AdminProvider({ children }) {
       if (!target) return false;
 
       if (isApiMode() && token) {
-        if (nextStatus === 'Failed') {
-          showToast('Schema supports Paid/Pending in API mode; Failed recorded in session only.');
-        } else {
-          await updateAdminPaymentStatus(paymentId, nextStatus, token);
-          setApiPayments((prev) =>
-            Array.isArray(prev)
-              ? prev.map((p) => (p.id === paymentId ? { ...p, status: nextStatus } : p))
-              : prev
-          );
-        }
+        const res = await updateAdminPaymentStatus(paymentId, nextStatus, token, failureReason);
+        const updatedPayment = res?.payment;
+        setApiPayments((prev) =>
+          Array.isArray(prev)
+            ? prev.map((p) => (p.id === paymentId ? { ...p, ...(updatedPayment || { status: nextStatus }) } : p))
+            : prev
+        );
       }
 
       setPaymentStatusOverrides((prev) => ({
@@ -1130,7 +1233,7 @@ export function AdminProvider({ children }) {
             ...prev,
             [matchedEmp.id]: {
               status: nextStatus,
-              note: `Synced from payment #${paymentId}`,
+              note: failureReason || `Synced from payment #${paymentId}`,
               updatedAt: new Date().toLocaleString('en-IN'),
             },
           }));
@@ -1140,14 +1243,17 @@ export function AdminProvider({ children }) {
       logFinanceAudit(
         `Payment ${nextStatus}`,
         `${target.name} · ${target.type}`,
-        `Amount ₹${Number(target.amount || 0).toLocaleString('en-IN')}`
+        failureReason
+          ? `${failureReason} (₹${Number(target.amount || 0).toLocaleString('en-IN')})`
+          : `Amount ₹${Number(target.amount || 0).toLocaleString('en-IN')}`
       );
-      if (!(isApiMode() && token && nextStatus === 'Failed')) {
-        showToast(`${target.name}'s ${target.type.toLowerCase()} marked as ${nextStatus}`);
+      showToast(`${target.name}'s ${target.type.toLowerCase()} marked as ${nextStatus}`);
+      if (isApiMode() && token) {
+        await refreshPayrollFinance();
       }
       return true;
     },
-    [apiPayments, payments, adminEmployees, token, logFinanceAudit, showToast]
+    [apiPayments, payments, adminEmployees, token, logFinanceAudit, showToast, refreshPayrollFinance]
   );
 
   const attachProjectDocument = useCallback(
@@ -1181,16 +1287,102 @@ export function AdminProvider({ children }) {
     [projects, updateProjectMilestone, logFinanceAudit]
   );
 
+  const refreshAnnouncements = useCallback(
+    async (params = {}) => {
+      if (!isApiMode() || !token) {
+        setLastRefreshed(new Date());
+        return true;
+      }
+      setAnnouncementsLoading(true);
+      setAnnouncementsError('');
+      try {
+        const res = await fetchAdminAnnouncements(params, token);
+        setAnnouncements(Array.isArray(res?.announcements) ? res.announcements : []);
+        if (res?.counts) setAnnouncementCounts(res.counts);
+        if (res?.pagination) setAnnouncementPagination(res.pagination);
+        if (res?.permissions) {
+          setAnnouncementPermissions({
+            view: Boolean(res.permissions.view),
+            create: Boolean(res.permissions.create),
+            edit: Boolean(res.permissions.edit),
+            delete: Boolean(res.permissions.delete),
+          });
+        }
+        setLastRefreshed(new Date());
+        return true;
+      } catch (err) {
+        const msg = err.message || 'Unable to load announcements from server';
+        setAnnouncementsError(msg);
+        if (/forbidden|permission|unauthorized|denied/i.test(msg)) {
+          setAnnouncements([]);
+          setAnnouncementPermissions({ view: false, create: false, edit: false, delete: false });
+        }
+        showToast(msg);
+        return false;
+      } finally {
+        setAnnouncementsLoading(false);
+      }
+    },
+    [token, showToast]
+  );
+
+  // Ensure Admin Dashboard preview and Announcements page load live DB notices on mount in API mode
+  useEffect(() => {
+    if (isApiMode() && token) {
+      refreshAnnouncements();
+    }
+  }, [token, refreshAnnouncements]);
+
   const createAnnouncement = useCallback(
-    (payload) => {
+    async (payload) => {
+      const cleanTitle = String(payload.title || '').trim();
+      const cleanDetail = String(payload.content ?? payload.detail ?? '').trim();
+
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        const res = await createAdminAnnouncement(
+          {
+            title: cleanTitle,
+            content: cleanDetail,
+            category: payload.category || 'General',
+            audience: payload.audience || 'All',
+            priority: payload.priority || 'Normal',
+            status: payload.status || 'Draft',
+            pinned: Boolean(payload.pinned),
+            publishDate: payload.publishDate,
+            expiryDate: payload.expiryDate || null,
+          },
+          token
+        );
+        const created = res?.announcement;
+        if (!created) throw new Error('Server did not return the created announcement.');
+        setAnnouncements((prev) => [created, ...prev]);
+        setAnnouncementCounts((prev) =>
+          prev
+            ? {
+                ...prev,
+                total: (prev.total || 0) + 1,
+                published: (prev.published || 0) + (created.status === 'Published' ? 1 : 0),
+                pinned: (prev.pinned || 0) + (created.pinned ? 1 : 0),
+                drafts: (prev.drafts || 0) + (created.status === 'Draft' ? 1 : 0),
+                archived: (prev.archived || 0) + (created.status === 'Archived' ? 1 : 0),
+              }
+            : prev
+        );
+        showToast(`Announcement "${created.title}" created`);
+        return created;
+      }
+
       const nextId = announcements.reduce((max, a) => Math.max(max, Number(a.id) || 0), 0) + 1;
       const today = new Date().toISOString().slice(0, 10);
       const record = {
         id: nextId,
-        title: String(payload.title || '').trim(),
-        detail: String(payload.detail || '').trim(),
+        title: cleanTitle,
+        detail: cleanDetail,
+        content: cleanDetail,
         category: payload.category || 'General',
         audience: payload.audience || 'All',
+        priority: payload.priority || 'Normal',
         status: payload.status || 'Draft',
         pinned: Boolean(payload.pinned),
         publishDate: payload.publishDate || today,
@@ -1209,11 +1401,57 @@ export function AdminProvider({ children }) {
       showToast(`Announcement "${record.title}" created (session only)`);
       return record;
     },
-    [announcements, user, showToast, logAdminAudit]
+    [announcements, user, token, showToast, logAdminAudit]
   );
 
   const updateAnnouncement = useCallback(
-    (id, payload) => {
+    async (id, payload) => {
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        const res = await updateAdminAnnouncement(
+          id,
+          {
+            title: payload.title !== undefined ? String(payload.title).trim() : undefined,
+            content:
+              payload.content !== undefined || payload.detail !== undefined
+                ? String(payload.content ?? payload.detail).trim()
+                : undefined,
+            category: payload.category,
+            audience: payload.audience,
+            priority: payload.priority,
+            status: payload.status,
+            pinned: payload.pinned,
+            publishDate: payload.publishDate,
+            expiryDate: payload.expiryDate === '' ? null : payload.expiryDate,
+          },
+          token
+        );
+        const updated = res?.announcement;
+        if (!updated) throw new Error('Server did not return the updated announcement.');
+        const prevItem = announcements.find((a) => a.id === id);
+        setAnnouncements((prev) => prev.map((a) => (a.id === id ? updated : a)));
+        if (prevItem) {
+          setAnnouncementCounts((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev };
+            if (prevItem.pinned !== updated.pinned) {
+              next.pinned = Math.max(0, (next.pinned || 0) + (updated.pinned ? 1 : -1));
+            }
+            if (prevItem.status !== updated.status) {
+              if (prevItem.status === 'Published') next.published = Math.max(0, (next.published || 0) - 1);
+              if (prevItem.status === 'Draft') next.drafts = Math.max(0, (next.drafts || 0) - 1);
+              if (prevItem.status === 'Archived') next.archived = Math.max(0, (next.archived || 0) - 1);
+              if (updated.status === 'Published') next.published = (next.published || 0) + 1;
+              if (updated.status === 'Draft') next.drafts = (next.drafts || 0) + 1;
+              if (updated.status === 'Archived') next.archived = (next.archived || 0) + 1;
+            }
+            return next;
+          });
+        }
+        showToast('Announcement updated');
+        return updated;
+      }
+
       const today = new Date().toISOString().slice(0, 10);
       const target = announcements.find((a) => a.id === id);
       setAnnouncements((prev) =>
@@ -1224,6 +1462,7 @@ export function AdminProvider({ children }) {
                 ...payload,
                 title: String(payload.title ?? a.title).trim(),
                 detail: String(payload.detail ?? a.detail).trim(),
+                content: String(payload.content ?? payload.detail ?? a.detail).trim(),
                 updatedAt: today,
               }
             : a
@@ -1238,13 +1477,33 @@ export function AdminProvider({ children }) {
       });
       showToast('Announcement updated (session only)');
     },
-    [announcements, showToast, logAdminAudit]
+    [announcements, token, showToast, logAdminAudit]
   );
 
   const togglePinAnnouncement = useCallback(
-    (id) => {
-      let nextPinned = false;
+    async (id) => {
       const target = announcements.find((a) => a.id === id);
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        const res = await togglePinAdminAnnouncement(id, target ? !target.pinned : undefined, token);
+        const updated = res?.announcement;
+        if (!updated) throw new Error('Server did not return updated announcement.');
+        setAnnouncements((prev) => prev.map((a) => (a.id === id ? updated : a)));
+        if (target && target.pinned !== updated.pinned) {
+          setAnnouncementCounts((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  pinned: Math.max(0, (prev.pinned || 0) + (updated.pinned ? 1 : -1)),
+                }
+              : prev
+          );
+        }
+        showToast(updated.pinned ? 'Announcement pinned' : 'Announcement unpinned');
+        return updated;
+      }
+
+      let nextPinned = false;
       setAnnouncements((prev) =>
         prev.map((a) => {
           if (a.id !== id) return a;
@@ -1261,13 +1520,42 @@ export function AdminProvider({ children }) {
       });
       showToast(nextPinned ? 'Announcement pinned' : 'Announcement unpinned');
     },
-    [announcements, showToast, logAdminAudit]
+    [announcements, token, showToast, logAdminAudit]
   );
 
   const setAnnouncementStatus = useCallback(
-    (id, status) => {
+    async (id, status) => {
       if (!['Draft', 'Published', 'Archived'].includes(status)) return;
       const target = announcements.find((a) => a.id === id);
+
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        const res =
+          status === 'Published'
+            ? await publishAdminAnnouncement(id, token)
+            : status === 'Archived'
+              ? await archiveAdminAnnouncement(id, token)
+              : await updateAdminAnnouncement(id, { status }, token);
+        const updated = res?.announcement;
+        if (!updated) throw new Error('Server did not return updated announcement.');
+        setAnnouncements((prev) => prev.map((a) => (a.id === id ? updated : a)));
+        if (target && target.status !== updated.status) {
+          setAnnouncementCounts((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev };
+            if (target.status === 'Published') next.published = Math.max(0, (next.published || 0) - 1);
+            if (target.status === 'Draft') next.drafts = Math.max(0, (next.drafts || 0) - 1);
+            if (target.status === 'Archived') next.archived = Math.max(0, (next.archived || 0) - 1);
+            if (updated.status === 'Published') next.published = (next.published || 0) + 1;
+            if (updated.status === 'Draft') next.drafts = (next.drafts || 0) + 1;
+            if (updated.status === 'Archived') next.archived = (next.archived || 0) + 1;
+            return next;
+          });
+        }
+        showToast(`Announcement marked as ${updated.status}`);
+        return updated;
+      }
+
       setAnnouncements((prev) =>
         prev.map((a) =>
           a.id === id
@@ -1284,12 +1572,38 @@ export function AdminProvider({ children }) {
       });
       showToast(`Announcement marked as ${status} (session only)`);
     },
-    [announcements, showToast, logAdminAudit]
+    [announcements, token, showToast, logAdminAudit]
   );
 
   const deleteAnnouncement = useCallback(
-    (id) => {
+    async (id) => {
       const target = announcements.find((a) => a.id === id);
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        await deleteAdminAnnouncement(id, token);
+        setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+        setAnnouncementCounts((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            total: Math.max(0, (prev.total || 0) - 1),
+            drafts:
+              target?.status === 'Draft' ? Math.max(0, (prev.drafts || 0) - 1) : prev.drafts,
+            pinned: target?.pinned ? Math.max(0, (prev.pinned || 0) - 1) : prev.pinned,
+            published:
+              target?.status === 'Published'
+                ? Math.max(0, (prev.published || 0) - 1)
+                : prev.published,
+            archived:
+              target?.status === 'Archived'
+                ? Math.max(0, (prev.archived || 0) - 1)
+                : prev.archived,
+          };
+        });
+        showToast(target ? `Deleted "${target.title}"` : 'Announcement deleted');
+        return true;
+      }
+
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
       logAdminAudit({
         module: 'Announcements',
@@ -1303,8 +1617,9 @@ export function AdminProvider({ children }) {
           ? `Deleted "${target.title}" (session only)`
           : 'Announcement deleted'
       );
+      return true;
     },
-    [announcements, showToast, logAdminAudit]
+    [announcements, token, showToast, logAdminAudit]
   );
 
   const refreshDepartments = useCallback(async () => {
@@ -3079,14 +3394,52 @@ export function AdminProvider({ children }) {
     [adminUsers, rawRoles, updateUserRecord]
   );
 
+  const refreshSystemSettings = useCallback(async () => {
+    if (!isApiMode() || !token) return true;
+    setSettingsLoading(true);
+    setSettingsError('');
+    try {
+      const res = await fetchAdminSettings(token);
+      if (res?.settings) {
+        setSystemSettings({ ...INITIAL_SYSTEM_SETTINGS, ...res.settings, mandatoryAttendanceAudit: true });
+      }
+      if (res?.permissions) {
+        setSettingsPermissions({
+          view: Boolean(res.permissions.view),
+          edit: Boolean(res.permissions.edit),
+        });
+      }
+      return true;
+    } catch (err) {
+      const msg = err.message || 'Unable to load system settings from server';
+      setSettingsError(msg);
+      if (/forbidden|permission|unauthorized|denied/i.test(msg)) {
+        setSettingsPermissions({ view: false, edit: false });
+      }
+      showToast(msg);
+      return false;
+    } finally {
+      setSettingsLoading(false);
+    }
+  }, [token, showToast]);
+
   const saveSystemSettings = useCallback(
-    (nextSettings, changedSummary = '') => {
+    async (nextSettings, changedSummary = '') => {
       // Security invariant: mandatory attendance audit logging can never be disabled.
       const sanitized = {
         ...systemSettings,
         ...nextSettings,
+        currency: 'INR',
         mandatoryAttendanceAudit: true,
       };
+      if (isApiMode()) {
+        if (!token) throw new Error('Authentication token missing. Please sign in again.');
+        const res = await saveAdminSettingsApi(sanitized, token);
+        const saved = res?.settings ? { ...INITIAL_SYSTEM_SETTINGS, ...res.settings, mandatoryAttendanceAudit: true } : sanitized;
+        setSystemSettings(saved);
+        showToast('System settings saved to PostgreSQL');
+        return saved;
+      }
       setSystemSettings(sanitized);
       logAdminAudit({
         module: 'Settings',
@@ -3099,15 +3452,23 @@ export function AdminProvider({ children }) {
       showToast('Settings saved for this session only');
       return sanitized;
     },
-    [systemSettings, logAdminAudit, showToast]
+    [systemSettings, token, logAdminAudit, showToast]
   );
 
-  const resetSystemSettings = useCallback(() => {
+  const resetSystemSettings = useCallback(async () => {
     const defaults = {
       ...INITIAL_SYSTEM_SETTINGS,
       organizationName: organizationName || INITIAL_SYSTEM_SETTINGS.organizationName,
       mandatoryAttendanceAudit: true,
     };
+    if (isApiMode()) {
+      if (!token) throw new Error('Authentication token missing. Please sign in again.');
+      const res = await resetAdminSettingsApi(token);
+      const saved = res?.settings ? { ...INITIAL_SYSTEM_SETTINGS, ...res.settings, mandatoryAttendanceAudit: true } : defaults;
+      setSystemSettings(saved);
+      showToast('Settings reset to defaults in PostgreSQL');
+      return saved;
+    }
     setSystemSettings(defaults);
     logAdminAudit({
       module: 'Settings',
@@ -3119,11 +3480,16 @@ export function AdminProvider({ children }) {
     });
     showToast('Settings reset to defaults (session only)');
     return defaults;
-  }, [organizationName, logAdminAudit, showToast]);
+  }, [organizationName, token, logAdminAudit, showToast]);
 
   const announcementsPreview = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
     return [...announcements]
-      .filter((a) => a.status === 'Published')
+      .filter((a) => {
+        if (a.status !== 'Published') return false;
+        const expired = Boolean(a.isExpired ?? (a.expiryDate && a.expiryDate < todayKey));
+        return !expired;
+      })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.id - a.id)
       .slice(0, 3)
       .map((a) => ({
@@ -3141,6 +3507,8 @@ export function AdminProvider({ children }) {
     if (Array.isArray(apiViewLogs)) return apiViewLogs;
     return viewLogs.map((log) => ({
       ...log,
+      viewerRole: log.viewerRole || 'admin',
+      resource: log.resource || 'Attendance History',
       sortTs: parseAuditTimestamp(log.timestamp, log.id),
       source: 'demo',
       persistence: 'Session only',
@@ -3158,7 +3526,13 @@ export function AdminProvider({ children }) {
       const dedupeKey = `${entry.module}|${entry.action}|${entry.actor}|${entry.target}|${entry.timestamp}`;
       if (seen.has(dedupeKey)) return;
       seen.add(dedupeKey);
-      combined.push(entry);
+      const status = entry.status === 'failure' ? 'failure' : 'success';
+      combined.push({
+        ...entry,
+        actorRole: entry.actorRole || entry.role || 'admin',
+        status,
+        severity: entry.severity || classifyDemoAuditSeverity(entry.module, entry.action, status),
+      });
     }
 
     normalizedViewLogs.forEach((log) => {
@@ -3167,7 +3541,8 @@ export function AdminProvider({ children }) {
         sortTs: log.sortTs || parseAuditTimestamp(log.timestamp, log.id),
         timestamp: log.timestamp || '—',
         actor: log.viewer || 'Admin',
-        role: 'Admin',
+        actorRole: log.viewerRole || 'admin',
+        role: log.viewerRole || 'admin',
         module: 'Attendance',
         action: 'View History',
         target: log.target || 'Employee',
@@ -3183,6 +3558,7 @@ export function AdminProvider({ children }) {
         sortTs: parseAuditTimestamp(entry.timestamp, entry.id),
         timestamp: entry.timestamp || '—',
         actor: entry.actor || 'Admin',
+        actorRole: entry.role || 'admin',
         role: entry.role || 'Admin',
         module: 'Leave',
         action: entry.action || 'Reviewed',
@@ -3202,6 +3578,7 @@ export function AdminProvider({ children }) {
         sortTs: parseAuditTimestamp(entry.timestamp, entry.id),
         timestamp: entry.timestamp || '—',
         actor: entry.actor || 'Admin',
+        actorRole: entry.role || 'admin',
         role: entry.role || 'Admin',
         module: mod,
         action: entry.action || 'Updated',
@@ -3218,14 +3595,22 @@ export function AdminProvider({ children }) {
         sortTs: entry.sortTs || parseAuditTimestamp(entry.timestamp, entry.id),
         timestamp: entry.timestamp || '—',
         actor: entry.actor || 'Admin',
+        actorEmail: entry.actorEmail || null,
+        actorRole: entry.actorRole || entry.role || 'admin',
         role: entry.role || 'Admin',
         module: entry.module || 'General',
         action: entry.action || 'Updated',
         target: entry.target || '—',
         description: entry.description || entry.target || 'Administrative action recorded',
         recordId: entry.recordId || '',
+        status: entry.status || 'success',
+        severity: entry.severity || null,
         persistence: entry.persistence || 'Session only',
       });
+    });
+
+    INITIAL_DEMO_AUDIT_LOGS.forEach((entry) => {
+      pushUnique(entry);
     });
 
     return combined.sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
@@ -3266,11 +3651,15 @@ export function AdminProvider({ children }) {
       leaveAuditTrail,
       payments: adminPayments,
       payrollRows,
-      payrollHistory: INITIAL_PAYROLL_HISTORY,
-      companyExpenses: INITIAL_COMPANY_EXPENSES,
+      payrollHistory: isApiMode() ? apiPayrollRuns || [] : INITIAL_PAYROLL_HISTORY,
+      companyExpenses: isApiMode() ? apiExpenses || [] : INITIAL_COMPANY_EXPENSES,
+      failedPayments: isApiMode() ? apiFailedPayments || [] : adminPayments.filter((p) => p.status === 'Failed'),
       financeAuditTrail,
       auditLogs,
       auditLogsLoading,
+      auditLogsError,
+      auditAvailableActions,
+      auditLogPermissions,
       apiAuditPagination,
       refreshAuditLogs,
       logAdminAudit,
@@ -3288,8 +3677,18 @@ export function AdminProvider({ children }) {
       financeTrend: apiDashboard?.financeTrend || INITIAL_FINANCE_MONTHLY_TREND,
       attendanceTrend: apiDashboard?.attendanceTrend || INITIAL_ATTENDANCE_MONTHLY_TREND,
       announcements,
+      announcementsLoading,
+      announcementsError,
+      announcementCounts,
+      announcementPermissions,
+      announcementPagination,
+      refreshAnnouncements,
       announcementsPreview,
       systemSettings,
+      settingsLoading,
+      settingsError,
+      settingsPermissions,
+      refreshSystemSettings,
       saveSystemSettings,
       resetSystemSettings,
       teamActivity: INITIAL_TEAM_ACTIVITY,
@@ -3371,6 +3770,9 @@ export function AdminProvider({ children }) {
       financeAuditTrail,
       auditLogs,
       auditLogsLoading,
+      auditLogsError,
+      auditAvailableActions,
+      auditLogPermissions,
       apiAuditPagination,
       refreshAuditLogs,
       logAdminAudit,
@@ -3387,8 +3789,18 @@ export function AdminProvider({ children }) {
       normalizedViewLogs,
       apiDashboard,
       announcements,
+      announcementsLoading,
+      announcementsError,
+      announcementCounts,
+      announcementPermissions,
+      announcementPagination,
+      refreshAnnouncements,
       announcementsPreview,
       systemSettings,
+      settingsLoading,
+      settingsError,
+      settingsPermissions,
+      refreshSystemSettings,
       saveSystemSettings,
       resetSystemSettings,
       updateLeaveStatus,

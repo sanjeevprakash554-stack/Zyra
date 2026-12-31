@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   IndianRupee,
+  Plus,
   Printer,
   RefreshCw,
   ShieldCheck,
@@ -16,6 +17,8 @@ import { BRAND } from '../../../config/brand';
 import { ENV } from '../../../config/env';
 import { PAYROLL_STATUS_OPTIONS } from '../../../seed/admin.seed';
 import { formatINR } from '../../../utils/payroll';
+import { csvEscape, downloadCsv } from '../../../utils/spreadsheet';
+import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -28,11 +31,29 @@ import SimpleBarChart from '../components/SimpleBarChart';
 import EmployeeAvatar from '../components/EmployeeAvatar';
 import ProjectFinanceModal from '../components/ProjectFinanceModal';
 import PayrollDetailModal from '../components/PayrollDetailModal';
+import {
+  ExpenseFormModal,
+  PayrollRunCreateModal,
+  PayrollRunDetailModal,
+} from '../components/FinanceModals';
+import {
+  approveAdminExpense,
+  createAdminExpense,
+  createAdminPayrollRun,
+  fetchAdminPayrollRunById,
+  markAdminExpensePaid,
+  rejectAdminExpense,
+  resolveAdminPayment,
+  retryAdminPayment,
+  submitAdminExpense,
+  updateAdminExpense,
+  updateAdminPayrollRunStatus,
+} from '../services/adminApi';
 import { useAdminStore } from '../services/adminStore';
 
 function getPayrollTone(status) {
-  if (status === 'Paid') return 'green';
-  if (status === 'Failed') return 'red';
+  if (status === 'Paid' || status === 'Approved' || status === 'Completed') return 'green';
+  if (status === 'Failed' || status === 'Rejected' || status === 'Cancelled') return 'red';
   return 'orange';
 }
 
@@ -42,21 +63,6 @@ function formatCompactINR(value) {
   if (abs >= 100000) return `${prefix}₹${(abs / 100000).toFixed(1)}L`;
   if (abs >= 1000) return `${prefix}₹${Math.round(abs / 1000)}K`;
   return formatINR(value);
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(csv, filename) {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export default function CompanyFinancePage() {
@@ -69,12 +75,15 @@ export default function CompanyFinancePage() {
     payrollRows,
     payrollHistory,
     companyExpenses,
+    failedPayments,
     financeAuditTrail,
     financeTrend,
     updatePayrollRecordStatus,
     updateAdminPaymentRecordStatus,
   } = useAdminStore();
+  const { token } = useAuth();
   const { showToast } = useToast();
+  const isApi = dataMode === 'api';
 
   const [activeTab, setActiveTab] = useState('overview');
   const [search, setSearch] = useState('');
@@ -84,6 +93,9 @@ export default function CompanyFinancePage() {
   const [sortDir, setSortDir] = useState('asc');
   const [activeProjectId, setActiveProjectId] = useState(null);
   const [selectedPayroll, setSelectedPayroll] = useState(null);
+  const [expenseModal, setExpenseModal] = useState(null); // { expense }
+  const [createRunOpen, setCreateRunOpen] = useState(false);
+  const [selectedRun, setSelectedRun] = useState(null);
 
   useEffect(() => {
     if (dataMode === 'api') {
@@ -324,6 +336,104 @@ export default function CompanyFinancePage() {
       `${BRAND.NAME.toLowerCase()}-payroll-2026-12.csv`
     );
     showToast(`Exported ${filteredPayroll.length} payroll records`);
+  }
+
+  async function handleSaveExpense(payload) {
+    if (!isApi || !token) {
+      showToast('Expense mutations persist in API mode.');
+      return;
+    }
+    if (expenseModal?.expense?.id) {
+      await updateAdminExpense(expenseModal.expense.id, payload, token);
+      showToast('Expense updated');
+    } else {
+      await createAdminExpense(payload, token);
+      showToast('Expense created');
+    }
+    await refreshPayrollFinance();
+  }
+
+  async function handleExpenseAction(exp, action) {
+    if (!isApi || !token) return;
+    try {
+      if (action === 'submit') await submitAdminExpense(exp.id, token);
+      else if (action === 'approve') await approveAdminExpense(exp.id, token);
+      else if (action === 'reject') {
+        const reason = window.prompt(`Enter rejection reason for "${exp.title}":`);
+        if (!reason || !reason.trim()) return;
+        await rejectAdminExpense(exp.id, reason.trim(), token);
+      } else if (action === 'paid') await markAdminExpensePaid(exp.id, token);
+      showToast(`Expense ${action} completed`);
+      await refreshPayrollFinance();
+    } catch (err) {
+      showToast(err.message || `Could not ${action} expense`);
+    }
+  }
+
+  async function handleCreateRun(payload) {
+    await createAdminPayrollRun(payload, token);
+    showToast('Payroll run created');
+    await refreshPayrollFinance();
+  }
+
+  async function handleOpenRun(h) {
+    if (!isApi || !token) return;
+    try {
+      const res = await fetchAdminPayrollRunById(h.id, token);
+      if (res?.run) setSelectedRun(res.run);
+    } catch (err) {
+      showToast(err.message || 'Unable to load payroll run details');
+    }
+  }
+
+  async function handleRunStatus(runId, nextStatus) {
+    await updateAdminPayrollRunStatus(runId, nextStatus, token);
+    showToast(`Payroll run marked ${nextStatus}`);
+    await refreshPayrollFinance();
+  }
+
+  async function handleMarkPaymentFailed(p) {
+    if (isApi) {
+      const reason = window.prompt(`Enter failure reason for ${p.name}'s ${p.type}:`);
+      if (!reason || !reason.trim()) return;
+      try {
+        await updateAdminPaymentRecordStatus(p.id, 'Failed', reason.trim());
+      } catch (err) {
+        showToast(err.message || 'Could not mark payment failed');
+      }
+      return;
+    }
+    updateAdminPaymentRecordStatus(p.id, 'Failed');
+  }
+
+  async function handleRetryPayment(p) {
+    if (isApi && token) {
+      try {
+        await retryAdminPayment(p.id, 'Retried from Finance dashboard', token);
+        showToast(`Queued retry for ${p.name}`);
+        await refreshPayrollFinance();
+      } catch (err) {
+        showToast(err.message || 'Could not retry payment');
+      }
+      return;
+    }
+    updateAdminPaymentRecordStatus(p.id, 'Pending');
+  }
+
+  async function handleResolvePayment(p) {
+    if (isApi && token) {
+      const note = window.prompt(`Resolution note for ${p.name}'s ${p.type}:`, 'Settled manually');
+      if (note === null) return;
+      try {
+        await resolveAdminPayment(p.id, note, token);
+        showToast(`Resolved ${p.name}'s payment as Paid`);
+        await refreshPayrollFinance();
+      } catch (err) {
+        showToast(err.message || 'Could not resolve payment');
+      }
+      return;
+    }
+    updateAdminPaymentRecordStatus(p.id, 'Paid');
   }
 
   function downloadHistoryRow(h) {
@@ -761,37 +871,70 @@ export default function CompanyFinancePage() {
               <div className="section-head">
                 <div className="admin-card-title-group">
                   <h2>Payroll history</h2>
-                  <small>Downloadable monthly payroll summary reports</small>
+                  <small>
+                    {isApi
+                      ? 'Database-backed monthly payroll run snapshots'
+                      : 'Downloadable monthly payroll summary reports (demo)'}
+                  </small>
                 </div>
+                {isApi && (
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => setCreateRunOpen(true)}
+                  >
+                    <Plus size={14} />
+                    New payroll run
+                  </button>
+                )}
               </div>
-              <DataTable headers={['Month', 'Employees', 'Gross', 'Deductions', 'Net payroll', 'Status', 'Report']}>
-                {payrollHistory.map((h) => (
-                  <tr key={h.id}>
-                    <td>
-                      <b>{h.month}</b>
-                    </td>
-                    <td>{h.employees}</td>
-                    <td>{formatINR(h.grossTotal)}</td>
-                    <td>{formatINR(h.deductionsTotal)}</td>
-                    <td>
-                      <b>{formatINR(h.netTotal)}</b>
-                    </td>
-                    <td>
-                      <Pill tone={getPayrollTone(h.status)}>{h.status}</Pill>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn small secondary"
-                        onClick={() => downloadHistoryRow(h)}
-                      >
-                        <Download size={13} />
-                        CSV
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
+              {payrollHistory.length ? (
+                <DataTable headers={['Month', 'Employees', 'Gross', 'Deductions', 'Net payroll', 'Status', 'Actions']}>
+                  {payrollHistory.map((h) => (
+                    <tr key={h.id}>
+                      <td>
+                        <b>{h.month}</b>
+                      </td>
+                      <td>{h.employees}</td>
+                      <td>{formatINR(h.grossTotal)}</td>
+                      <td>{formatINR(h.deductionsTotal)}</td>
+                      <td>
+                        <b>{formatINR(h.netTotal)}</b>
+                      </td>
+                      <td>
+                        <Pill tone={getPayrollTone(h.status)}>{h.status}</Pill>
+                      </td>
+                      <td>
+                        <div className="admin-icon-actions">
+                          {isApi && (
+                            <button
+                              type="button"
+                              className="btn small soft"
+                              onClick={() => handleOpenRun(h)}
+                            >
+                              <Eye size={13} />
+                              View
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn small secondary"
+                            onClick={() => downloadHistoryRow(h)}
+                          >
+                            <Download size={13} />
+                            CSV
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
+              ) : (
+                <EmptyState
+                  title="No payroll runs recorded yet"
+                  description="Create your first monthly payroll run snapshot to track historical payroll."
+                />
+              )}
             </div>
           </div>
         )}
@@ -854,19 +997,28 @@ export default function CompanyFinancePage() {
                             <button
                               type="button"
                               className="btn small secondary"
-                              onClick={() => updateAdminPaymentRecordStatus(p.id, 'Failed')}
+                              onClick={() => handleMarkPaymentFailed(p)}
                             >
                               Mark failed
                             </button>
                           )}
                           {p.status === 'Failed' && (
-                            <button
-                              type="button"
-                              className="btn small secondary"
-                              onClick={() => updateAdminPaymentRecordStatus(p.id, 'Pending')}
-                            >
-                              Retry
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn small secondary"
+                                onClick={() => handleRetryPayment(p)}
+                              >
+                                Retry
+                              </button>
+                              <button
+                                type="button"
+                                className="btn small soft"
+                                onClick={() => handleResolvePayment(p)}
+                              >
+                                Resolve
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -881,32 +1033,134 @@ export default function CompanyFinancePage() {
               )}
             </div>
 
+            {Array.isArray(failedPayments) && failedPayments.length > 0 && (
+              <div className="card">
+                <div className="section-head">
+                  <div className="admin-card-title-group">
+                    <h2>Failed payments &amp; retry history</h2>
+                    <small>Tracked payment failures, retry counts, and resolution notes</small>
+                  </div>
+                  <Pill tone="red">{failedPayments.filter((p) => p.status === 'Failed').length} active</Pill>
+                </div>
+                <DataTable headers={['Employee', 'Type', 'Amount', 'Failure reason', 'Retries', 'Status', 'Resolution']}>
+                  {failedPayments.map((fp) => (
+                    <tr key={fp.id}>
+                      <td><b>{fp.name}</b></td>
+                      <td>{fp.type}</td>
+                      <td>{formatINR(fp.amount)}</td>
+                      <td className="muted">{fp.failureReason || '—'}</td>
+                      <td>{fp.retryCount || 0}</td>
+                      <td>
+                        <Pill tone={getPayrollTone(fp.status)}>{fp.status}</Pill>
+                      </td>
+                      <td className="muted">{fp.resolutionNote || (fp.status === 'Failed' ? 'Unresolved' : '—')}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </div>
+            )}
+
             <div className="card">
               <div className="section-head">
                 <div className="admin-card-title-group">
                   <h2>Operating expenses</h2>
-                  <small>Non-payroll company expenses (illustrative demo)</small>
+                  <small>
+                    {isApi
+                      ? 'Database-backed company expenses with approval workflow'
+                      : 'Non-payroll company expenses (illustrative demo)'}
+                  </small>
                 </div>
-                <Pill tone="orange">Total: {formatINR(financeSummary.operatingTotal)}</Pill>
+                <div className="admin-badge-row">
+                  <Pill tone="orange">Total: {formatINR(financeSummary.operatingTotal)}</Pill>
+                  {isApi && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => setExpenseModal({ expense: null })}
+                    >
+                      <Plus size={14} />
+                      Add expense
+                    </button>
+                  )}
+                </div>
               </div>
-              <DataTable headers={['Expense', 'Category', 'Vendor', 'Date', 'Amount', 'Status']}>
-                {companyExpenses.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <b>{e.title}</b>
-                    </td>
-                    <td>
-                      <Pill tone="blue">{e.category}</Pill>
-                    </td>
-                    <td className="muted">{e.vendor}</td>
-                    <td>{e.date}</td>
-                    <td>{formatINR(e.amount)}</td>
-                    <td>
-                      <Pill tone={getPayrollTone(e.status)}>{e.status}</Pill>
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
+              {companyExpenses.length ? (
+                <DataTable headers={['Expense', 'Category', 'Vendor', 'Date', 'Amount', 'Status', ...(isApi ? ['Actions'] : [])]}>
+                  {companyExpenses.map((e) => (
+                    <tr key={e.id}>
+                      <td>
+                        <b>{e.title}</b>
+                        {e.projectName && <span className="admin-emp-sub">{e.projectName}</span>}
+                      </td>
+                      <td>
+                        <Pill tone="blue">{e.category}</Pill>
+                      </td>
+                      <td className="muted">{e.vendor || '—'}</td>
+                      <td>{e.date}</td>
+                      <td>{formatINR(e.amount)}</td>
+                      <td>
+                        <Pill tone={getPayrollTone(e.status)}>{e.status}</Pill>
+                      </td>
+                      {isApi && (
+                        <td>
+                          <div className="admin-icon-actions">
+                            {['Draft', 'Pending'].includes(e.status) && (
+                              <button
+                                type="button"
+                                className="btn small secondary"
+                                onClick={() => setExpenseModal({ expense: e })}
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {e.status === 'Draft' && (
+                              <button
+                                type="button"
+                                className="btn small soft"
+                                onClick={() => handleExpenseAction(e, 'submit')}
+                              >
+                                Submit
+                              </button>
+                            )}
+                            {e.status === 'Pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn small soft"
+                                  onClick={() => handleExpenseAction(e, 'approve')}
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn small danger"
+                                  onClick={() => handleExpenseAction(e, 'reject')}
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            {e.status === 'Approved' && (
+                              <button
+                                type="button"
+                                className="btn small soft"
+                                onClick={() => handleExpenseAction(e, 'paid')}
+                              >
+                                Mark paid
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </DataTable>
+              ) : (
+                <EmptyState
+                  title="No operating expenses yet"
+                  description="Record an operating expense to track company spending and approvals."
+                />
+              )}
             </div>
           </div>
         )}
@@ -959,6 +1213,30 @@ export default function CompanyFinancePage() {
           record={selectedPayroll}
           onUpdateStatus={updatePayrollRecordStatus}
           onClose={() => setSelectedPayroll(null)}
+        />
+      )}
+
+      {expenseModal && (
+        <ExpenseFormModal
+          expense={expenseModal.expense}
+          projects={projects}
+          onSave={handleSaveExpense}
+          onClose={() => setExpenseModal(null)}
+        />
+      )}
+
+      {createRunOpen && (
+        <PayrollRunCreateModal
+          onCreate={handleCreateRun}
+          onClose={() => setCreateRunOpen(false)}
+        />
+      )}
+
+      {selectedRun && (
+        <PayrollRunDetailModal
+          run={selectedRun}
+          onUpdateStatus={handleRunStatus}
+          onClose={() => setSelectedRun(null)}
         />
       )}
     </div>

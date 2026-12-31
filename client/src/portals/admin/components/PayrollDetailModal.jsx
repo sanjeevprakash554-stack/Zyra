@@ -29,6 +29,10 @@ export default function PayrollDetailModal({ record, onUpdateStatus, onClose }) 
   const unchanged = status === record.status && note.trim() === (record.note || '');
 
   async function handleConfirm() {
+    if (status === 'Failed' && !note.trim()) {
+      setError('Please enter a failure reason before marking this payroll Failed.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
@@ -127,7 +131,9 @@ export default function PayrollDetailModal({ record, onUpdateStatus, onClose }) 
           </div>
 
           <div className="field">
-            <label htmlFor="payrollNote">Processing remark (optional)</label>
+            <label htmlFor="payrollNote">
+              Processing remark {status === 'Failed' ? '* (failure reason required)' : '(optional)'}
+            </label>
             <input
               id="payrollNote"
               value={note}
@@ -136,10 +142,9 @@ export default function PayrollDetailModal({ record, onUpdateStatus, onClose }) 
             />
           </div>
 
-          {status === 'Failed' && (
-            <p className="warn-text" style={{ margin: '0 0 8px' }}>
-              Note: Failed status is tracked in session state only because the current database
-              schema supports Pending and Paid payment statuses.
+          {error && (
+            <p className="error-text" style={{ margin: '0 0 10px' }}>
+              {error}
             </p>
           )}
 
@@ -151,7 +156,14 @@ export default function PayrollDetailModal({ record, onUpdateStatus, onClose }) 
               type="button"
               className="btn"
               disabled={unchanged}
-              onClick={() => setConfirmStep(true)}
+              onClick={() => {
+                if (status === 'Failed' && !note.trim()) {
+                  setError('Please enter a failure reason before marking Failed.');
+                  return;
+                }
+                setError('');
+                setConfirmStep(true);
+              }}
             >
               Review status update
             </button>

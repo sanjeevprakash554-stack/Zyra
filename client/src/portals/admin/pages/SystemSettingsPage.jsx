@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Building2,
@@ -26,6 +26,7 @@ import { useToast } from '../../../context/ToastContext';
 import Pill from '../../../components/ui/Pill';
 import AdminPageHeader from '../components/AdminPageHeader';
 import ConfirmModal from '../components/ConfirmModal';
+import EmptyState from '../components/EmptyState';
 import { useAdminStore } from '../services/adminStore';
 
 const SETTINGS_TABS = [
@@ -36,7 +37,29 @@ const SETTINGS_TABS = [
   { key: 'security', label: 'Security & environment', icon: ShieldCheck },
 ];
 
-function ToggleRow({ title, description, checked, onToggle, locked = false }) {
+const FIELD_TO_TAB = {
+  organizationName: 'org',
+  industry: 'org',
+  teamSize: 'org',
+  supportEmail: 'org',
+  address: 'org',
+  timezone: 'org',
+  workingDaysPerMonth: 'attendance',
+  workingHoursPerDay: 'attendance',
+  shiftStart: 'attendance',
+  shiftEnd: 'attendance',
+  lateGraceMinutes: 'attendance',
+  weeklyOffDays: 'attendance',
+  casualLeaveQuota: 'leave',
+  medicalLeaveQuota: 'leave',
+  annualLeaveQuota: 'leave',
+  leaveApprovalRequired: 'leave',
+  payCycleDay: 'payroll',
+  sessionTimeoutMinutes: 'security',
+};
+
+function ToggleRow({ title, description, checked, onToggle, locked = false, disabled = false }) {
+  const isDisabled = locked || disabled;
   return (
     <div className="admin-setting-row">
       <div className="admin-setting-row-main">
@@ -56,10 +79,10 @@ function ToggleRow({ title, description, checked, onToggle, locked = false }) {
         role="switch"
         aria-checked={checked}
         aria-label={title}
-        disabled={locked}
+        disabled={isDisabled}
         className={`admin-switch ${checked ? 'on' : ''} ${locked ? 'locked' : ''}`}
         onClick={() => {
-          if (!locked && onToggle) onToggle(!checked);
+          if (!isDisabled && onToggle) onToggle(!checked);
         }}
       >
         <span className="admin-switch-thumb" />
@@ -85,6 +108,7 @@ function summarizeChanges(prev, next) {
     casualLeaveQuota: 'Casual leave quota',
     medicalLeaveQuota: 'Medical leave quota',
     annualLeaveQuota: 'Annual leave quota',
+    leaveApprovalRequired: 'Leave approval requirement',
     payCycleDay: 'Pay cycle day',
     reimbursementApprovalRequired: 'Reimbursement approval',
     announcementNotifications: 'Announcement notifications',
@@ -107,27 +131,63 @@ export default function SystemSettingsPage() {
   const {
     dataMode,
     systemSettings,
+    settingsLoading,
+    settingsError,
+    settingsPermissions,
+    refreshSystemSettings,
     saveSystemSettings,
     resetSystemSettings,
   } = useAdminStore();
   const { showToast } = useToast();
+  const isApi = dataMode === 'api';
+  const canEdit = !isApi || Boolean(settingsPermissions?.edit);
+  const persistenceLabel = isApi ? 'API / Database' : 'Session only';
+  const persistenceTone = isApi ? 'green' : 'orange';
 
   const [activeTab, setActiveTab] = useState('org');
   const [draft, setDraft] = useState(() => ({ ...systemSettings }));
   const [errors, setErrors] = useState({});
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [healthStatus, setHealthStatus] = useState('Not checked');
   const [checkingHealth, setCheckingHealth] = useState(false);
 
+  useEffect(() => {
+    if (isApi) {
+      refreshSystemSettings();
+    }
+  }, [isApi, refreshSystemSettings]);
+
+  useEffect(() => {
+    setDraft({ ...systemSettings });
+  }, [systemSettings]);
+
   const isDirty = useMemo(() => {
     return Object.keys(INITIAL_SYSTEM_SETTINGS).some((k) => {
-      if (k === 'mandatoryAttendanceAudit') return false;
+      if (k === 'mandatoryAttendanceAudit' || k === 'currency') return false;
       const a = Array.isArray(draft[k]) ? draft[k].join(',') : draft[k];
       const b = Array.isArray(systemSettings[k]) ? systemSettings[k].join(',') : systemSettings[k];
       return String(a) !== String(b);
     });
   }, [draft, systemSettings]);
+
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  const isAccessDenied =
+    isApi && Boolean(settingsError) && /forbidden|permission|unauthorized|denied/i.test(settingsError);
+
+  const lastSavedLabel = systemSettings.updatedAt
+    ? `${new Date(systemSettings.updatedAt).toLocaleString('en-IN')}${systemSettings.updatedByName ? ` by ${systemSettings.updatedByName}` : ''}`
+    : '';
 
   const totalLeaveQuota =
     (Number(draft.casualLeaveQuota) || 0) +
@@ -212,11 +272,20 @@ export default function SystemSettingsPage() {
     }
 
     setErrors(next);
-    if (Object.keys(next).length > 0) {
+    const errorKeys = Object.keys(next);
+    if (errorKeys.length > 0) {
+      const targetTab = FIELD_TO_TAB[errorKeys[0]];
+      if (targetTab) setActiveTab(targetTab);
       showToast('Please fix validation errors before saving settings');
       return false;
     }
     return true;
+  }
+
+  function handleDiscardChanges() {
+    setDraft({ ...systemSettings });
+    setErrors({});
+    showToast('Unsaved changes discarded');
   }
 
   function handleSaveClick() {
@@ -224,33 +293,51 @@ export default function SystemSettingsPage() {
     setConfirmSaveOpen(true);
   }
 
-  function handleConfirmSave() {
+  async function handleConfirmSave() {
     const payload = {
       ...draft,
       organizationName: draft.organizationName.trim(),
       supportEmail: draft.supportEmail.trim().toLowerCase(),
       address: String(draft.address || '').trim(),
+      currency: 'INR',
       workingDaysPerMonth: Number(draft.workingDaysPerMonth),
       workingHoursPerDay: Number(draft.workingHoursPerDay),
       lateGraceMinutes: Number(draft.lateGraceMinutes),
       casualLeaveQuota: Number(draft.casualLeaveQuota),
       medicalLeaveQuota: Number(draft.medicalLeaveQuota),
       annualLeaveQuota: Number(draft.annualLeaveQuota),
+      leaveApprovalRequired: draft.leaveApprovalRequired !== false,
       payCycleDay: Number(draft.payCycleDay),
       sessionTimeoutMinutes: Number(draft.sessionTimeoutMinutes),
       mandatoryAttendanceAudit: true,
     };
     const summary = summarizeChanges(systemSettings, payload);
-    const saved = saveSystemSettings(payload, summary);
-    setDraft({ ...saved });
-    setConfirmSaveOpen(false);
+    setSaving(true);
+    try {
+      const saved = await saveSystemSettings(payload, summary);
+      setDraft({ ...saved });
+      setConfirmSaveOpen(false);
+    } catch (err) {
+      showToast(err.message || 'Could not save system settings');
+      setConfirmSaveOpen(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleConfirmReset() {
-    const defaults = resetSystemSettings();
-    setDraft({ ...defaults });
-    setErrors({});
-    setConfirmResetOpen(false);
+  async function handleConfirmReset() {
+    setSaving(true);
+    try {
+      const defaults = await resetSystemSettings();
+      setDraft({ ...defaults });
+      setErrors({});
+      setConfirmResetOpen(false);
+    } catch (err) {
+      showToast(err.message || 'Could not reset system settings');
+      setConfirmResetOpen(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleCheckApiHealth() {
@@ -274,31 +361,85 @@ export default function SystemSettingsPage() {
       <AdminPageHeader
         title="System settings"
         subtitle="Centralize organisation profile, work rules, leave policy defaults, notifications, and security indicators"
-        badge="Session only"
-        badgeTone="orange"
+        badge={persistenceLabel}
+        badgeTone={persistenceTone}
         actions={
-          <>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => setConfirmResetOpen(true)}
-            >
-              <RotateCcw size={15} />
-              Reset to defaults
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={handleSaveClick}
-              disabled={!isDirty}
-            >
-              <Save size={15} />
-              Save changes
-            </button>
-          </>
+          canEdit ? (
+            <>
+              {isDirty && (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={handleDiscardChanges}
+                  disabled={saving || settingsLoading}
+                >
+                  Discard changes
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => setConfirmResetOpen(true)}
+                disabled={saving || settingsLoading}
+              >
+                <RotateCcw size={15} />
+                Reset to defaults
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={handleSaveClick}
+                disabled={!isDirty || saving || settingsLoading}
+              >
+                <Save size={15} />
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </>
+          ) : (
+            <Pill tone="blue">Read-only access</Pill>
+          )
         }
       />
 
+      {isApi && settingsError && !isAccessDenied && (
+        <p className="error-text" style={{ marginBottom: 12 }}>
+          {settingsError}
+        </p>
+      )}
+      {isApi && settingsLoading && (
+        <p className="muted" style={{ marginBottom: 12 }}>
+          Loading persisted settings from PostgreSQL…
+        </p>
+      )}
+      {isApi && lastSavedLabel && !settingsLoading && (
+        <p className="muted" style={{ marginBottom: 10, fontSize: 12 }}>
+          Last saved: <b>{lastSavedLabel}</b>
+          {isDirty && (
+            <>
+              {' '}· <span className="warn-text">Unsaved changes</span>
+            </>
+          )}
+        </p>
+      )}
+
+      {isAccessDenied ? (
+        <section className="card">
+          <EmptyState
+            icon={<Lock size={20} />}
+            title="Access restricted"
+            description={settingsError}
+            action={
+              <button
+                type="button"
+                className="btn secondary small"
+                onClick={() => refreshSystemSettings()}
+              >
+                Retry
+              </button>
+            }
+          />
+        </section>
+      ) : (
       <section className="card">
         <div className="admin-tabs" role="tablist" aria-label="System settings sections">
           {SETTINGS_TABS.map((tab) => {
@@ -328,6 +469,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setOrgName">Organisation name *</label>
                 <input
                   id="setOrgName"
+                  disabled={!canEdit || saving}
                   value={draft.organizationName}
                   onChange={(e) => updateField('organizationName', e.target.value)}
                   className={errors.organizationName ? 'admin-input-error' : ''}
@@ -341,6 +483,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setIndustry">Industry</label>
                 <select
                   id="setIndustry"
+                  disabled={!canEdit || saving}
                   value={draft.industry}
                   onChange={(e) => updateField('industry', e.target.value)}
                 >
@@ -356,6 +499,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setTeamSize">Team size</label>
                 <select
                   id="setTeamSize"
+                  disabled={!canEdit || saving}
                   value={draft.teamSize}
                   onChange={(e) => updateField('teamSize', e.target.value)}
                 >
@@ -372,6 +516,7 @@ export default function SystemSettingsPage() {
                 <input
                   id="setSupportEmail"
                   type="email"
+                  disabled={!canEdit || saving}
                   value={draft.supportEmail}
                   onChange={(e) => updateField('supportEmail', e.target.value)}
                   className={errors.supportEmail ? 'admin-input-error' : ''}
@@ -385,6 +530,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setAddress">Organisation address</label>
                 <input
                   id="setAddress"
+                  disabled={!canEdit || saving}
                   value={draft.address}
                   onChange={(e) => updateField('address', e.target.value)}
                   placeholder="City, State, Country"
@@ -395,6 +541,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setTimezone">Timezone</label>
                 <select
                   id="setTimezone"
+                  disabled={!canEdit || saving}
                   value={draft.timezone}
                   onChange={(e) => updateField('timezone', e.target.value)}
                 >
@@ -429,6 +576,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="1"
                   max="31"
+                  disabled={!canEdit || saving}
                   value={draft.workingDaysPerMonth}
                   onChange={(e) => updateField('workingDaysPerMonth', e.target.value)}
                   className={errors.workingDaysPerMonth ? 'admin-input-error' : ''}
@@ -449,6 +597,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="1"
                   max="16"
+                  disabled={!canEdit || saving}
                   value={draft.workingHoursPerDay}
                   onChange={(e) => updateField('workingHoursPerDay', e.target.value)}
                   className={errors.workingHoursPerDay ? 'admin-input-error' : ''}
@@ -463,6 +612,7 @@ export default function SystemSettingsPage() {
                 <input
                   id="setShiftStart"
                   type="time"
+                  disabled={!canEdit || saving}
                   value={draft.shiftStart}
                   onChange={(e) => updateField('shiftStart', e.target.value)}
                 />
@@ -473,6 +623,7 @@ export default function SystemSettingsPage() {
                 <input
                   id="setShiftEnd"
                   type="time"
+                  disabled={!canEdit || saving}
                   value={draft.shiftEnd}
                   onChange={(e) => updateField('shiftEnd', e.target.value)}
                   className={errors.shiftEnd ? 'admin-input-error' : ''}
@@ -487,6 +638,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="0"
                   max="120"
+                  disabled={!canEdit || saving}
                   value={draft.lateGraceMinutes}
                   onChange={(e) => updateField('lateGraceMinutes', e.target.value)}
                   className={errors.lateGraceMinutes ? 'admin-input-error' : ''}
@@ -509,6 +661,7 @@ export default function SystemSettingsPage() {
                     <button
                       key={day}
                       type="button"
+                      disabled={!canEdit || saving}
                       className={`admin-day-chip ${selected ? 'selected' : ''}`}
                       onClick={() => toggleOffDay(day)}
                     >
@@ -549,6 +702,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="0"
                   max="365"
+                  disabled={!canEdit || saving}
                   value={draft.casualLeaveQuota}
                   onChange={(e) => updateField('casualLeaveQuota', e.target.value)}
                   className={errors.casualLeaveQuota ? 'admin-input-error' : ''}
@@ -565,6 +719,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="0"
                   max="365"
+                  disabled={!canEdit || saving}
                   value={draft.medicalLeaveQuota}
                   onChange={(e) => updateField('medicalLeaveQuota', e.target.value)}
                   className={errors.medicalLeaveQuota ? 'admin-input-error' : ''}
@@ -581,6 +736,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="0"
                   max="365"
+                  disabled={!canEdit || saving}
                   value={draft.annualLeaveQuota}
                   onChange={(e) => updateField('annualLeaveQuota', e.target.value)}
                   className={errors.annualLeaveQuota ? 'admin-input-error' : ''}
@@ -591,9 +747,19 @@ export default function SystemSettingsPage() {
               </div>
             </div>
 
-            <p className="warn-text" style={{ marginTop: 4 }}>
-              Note: These values define configured policy defaults only. They do not overwrite
-              existing employee leave balances or alter current leave approval workflows.
+            <div className="admin-setting-list" style={{ marginTop: 12 }}>
+              <ToggleRow
+                title="Leave approval required"
+                description="Require Admin/MD or HR approval before leave requests are marked Approved and deducted from balances."
+                checked={draft.leaveApprovalRequired !== false}
+                disabled={!canEdit || saving}
+                onToggle={(v) => updateField('leaveApprovalRequired', v)}
+              />
+            </div>
+
+            <p className="warn-text" style={{ marginTop: 8 }}>
+              Note: Quota changes define configured policy defaults for new calculations. They do not
+              overwrite historical leave requests.
             </p>
           </div>
         )}
@@ -610,6 +776,7 @@ export default function SystemSettingsPage() {
                   type="number"
                   min="1"
                   max="31"
+                  disabled={!canEdit || saving}
                   value={draft.payCycleDay}
                   onChange={(e) => updateField('payCycleDay', e.target.value)}
                   className={errors.payCycleDay ? 'admin-input-error' : ''}
@@ -626,31 +793,36 @@ export default function SystemSettingsPage() {
                 title="Reimbursement approval required"
                 description="Require Admin/MD or HR sign-off before reimbursement payouts are marked Paid."
                 checked={draft.reimbursementApprovalRequired}
+                disabled={!canEdit || saving}
                 onToggle={(v) => updateField('reimbursementApprovalRequired', v)}
               />
               <ToggleRow
                 title="Announcement notifications"
                 description="Preference flag for notifying staff when an announcement is published (email delivery is not connected yet)."
                 checked={draft.announcementNotifications}
+                disabled={!canEdit || saving}
                 onToggle={(v) => updateField('announcementNotifications', v)}
               />
               <ToggleRow
                 title="Payroll notifications"
                 description="Preference flag for monthly payroll run reminders (email delivery is not connected yet)."
                 checked={draft.payrollNotifications}
+                disabled={!canEdit || saving}
                 onToggle={(v) => updateField('payrollNotifications', v)}
               />
               <ToggleRow
                 title="Leave decision notifications"
                 description="Preference flag for notifying employees when a leave request is approved or rejected (email delivery is not connected yet)."
                 checked={draft.leaveDecisionNotifications}
+                disabled={!canEdit || saving}
                 onToggle={(v) => updateField('leaveDecisionNotifications', v)}
               />
             </div>
 
             <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
-              Notification toggles save your administrative preference for this session only. No
-              outbound email/SMS service is currently wired to this workspace.
+              {isApi
+                ? 'Notification toggles are persisted in PostgreSQL as administrative preferences. No outbound email/SMS notification workflow is currently wired.'
+                : 'Demo mode: notification toggles are saved for this browser session only. No outbound email/SMS notification workflow is currently wired.'}
             </p>
           </div>
         )}
@@ -696,6 +868,7 @@ export default function SystemSettingsPage() {
                 <label htmlFor="setTimeout">Session timeout preference (minutes)</label>
                 <select
                   id="setTimeout"
+                  disabled={!canEdit || saving}
                   value={draft.sessionTimeoutMinutes}
                   onChange={(e) => updateField('sessionTimeoutMinutes', Number(e.target.value))}
                 >
@@ -728,18 +901,32 @@ export default function SystemSettingsPage() {
           </div>
         )}
       </section>
+      )}
 
       <p className="footer-note">
-        Persistence disclosure: All settings on this page are stored in <b>Session-only</b> state
-        and reset on full page reload until a shared <code>SystemSetting</code> model is approved in{' '}
-        <code>schema.prisma</code>. Saving or resetting records a Session-only entry in{' '}
-        <b>Audit Logs</b> (/app/audit).
+        {isApi ? (
+          <>
+            Persistence: System settings are stored in <b>PostgreSQL</b> via RBAC-protected Admin
+            APIs (<code>Settings:View</code> / <code>Settings:Edit</code>). Every update or reset
+            is recorded in the append-only <b>Audit Logs</b> (/app/audit). Mandatory attendance view
+            audit logging and INR currency remain locked server-side.
+          </>
+        ) : (
+          <>
+            Persistence disclosure: Running in <b>Demo mode</b>. Settings are stored in browser
+            session state only and reset on full page reload.
+          </>
+        )}
       </p>
 
       {confirmSaveOpen && (
         <ConfirmModal
           title="Save system settings"
-          message="Apply these changes for the current browser session? This will record a Session-only entry in Audit Logs (/app/audit)."
+          message={
+            isApi
+              ? 'Persist these configuration changes to PostgreSQL? This will record an entry in Audit Logs (/app/audit).'
+              : 'Apply these changes for the current browser session? This will record a Session-only entry in Audit Logs (/app/audit).'
+          }
           confirmLabel="Confirm save"
           onConfirm={handleConfirmSave}
           onClose={() => setConfirmSaveOpen(false)}
@@ -749,7 +936,11 @@ export default function SystemSettingsPage() {
       {confirmResetOpen && (
         <ConfirmModal
           title="Reset to defaults"
-          message="Restore all settings to application defaults for this session? This will record a Session-only Reset entry in Audit Logs (/app/audit)."
+          message={
+            isApi
+              ? 'Restore all persisted settings to application defaults in PostgreSQL? This will record a Reset entry in Audit Logs (/app/audit).'
+              : 'Restore all settings to application defaults for this session? This will record a Session-only Reset entry in Audit Logs (/app/audit).'
+          }
           confirmLabel="Reset defaults"
           tone="danger"
           onConfirm={handleConfirmReset}

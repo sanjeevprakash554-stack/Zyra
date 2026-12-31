@@ -1,5 +1,6 @@
 const adminService = require('./admin.service');
 const { writeAuditLog } = require('../../utils/audit');
+const { hasPermissionKey } = require('../../middleware/permission.middleware');
 
 async function getDashboard(_req, res) {
   const data = await adminService.getDashboardSummary();
@@ -42,12 +43,142 @@ async function getViewLogs(_req, res) {
 
 async function getAuditLogs(req, res) {
   const data = await adminService.listAdminAuditLogs(req.query);
-  return res.json(data);
+  const permissions = {
+    view: hasPermissionKey(req.authContext, 'Audit Logs:View'),
+    export: hasPermissionKey(req.authContext, 'Audit Logs:Export'),
+  };
+  return res.json({ ...data, permissions });
+}
+
+async function exportAuditLogs(req, res) {
+  const data = await adminService.exportAdminAuditLogsCsv(req.query);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="zyra-system-audit-log.csv"');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Export-Row-Count', String(data.rowCount));
+  if (data.truncated) {
+    res.setHeader('X-Export-Truncated', 'true');
+  }
+  return res.send(data.csv);
 }
 
 async function getAuditLog(req, res) {
   const data = await adminService.getAdminAuditLogById(req.params.id);
   return res.json(data);
+}
+
+async function getAnnouncements(req, res) {
+  const data = await adminService.listAdminAnnouncements(req.query);
+  const permissions = {
+    view: hasPermissionKey(req.authContext, 'Announcements:View'),
+    create: hasPermissionKey(req.authContext, 'Announcements:Create'),
+    edit: hasPermissionKey(req.authContext, 'Announcements:Edit'),
+    delete: hasPermissionKey(req.authContext, 'Announcements:Delete'),
+  };
+  return res.json({ ...data, permissions });
+}
+
+async function getAnnouncement(req, res) {
+  const data = await adminService.getAdminAnnouncementById(req.params.id);
+  return res.json(data);
+}
+
+async function postAnnouncement(req, res) {
+  const data = await adminService.createAdminAnnouncement(req.body, req.user.id);
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: 'Created',
+    target: data.announcement.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.announcement.id}`,
+    description: `Created ${data.announcement.category} announcement (${data.announcement.status})`,
+    afterState: data.announcement,
+  });
+  return res.status(201).json(data);
+}
+
+async function patchAnnouncement(req, res) {
+  const data = await adminService.updateAdminAnnouncement(req.params.id, req.body, req.user.id);
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: 'Updated',
+    target: data.announcement.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.announcement.id}`,
+    description: `Updated announcement (${data.announcement.status})`,
+    beforeState: data.before,
+    afterState: data.announcement,
+  });
+  return res.json({ announcement: data.announcement });
+}
+
+async function postPublishAnnouncement(req, res) {
+  const data = await adminService.publishAdminAnnouncement(req.params.id, req.user.id);
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: 'Published',
+    target: data.announcement.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.announcement.id}`,
+    description: 'Published announcement',
+    beforeState: { status: data.before.status },
+    afterState: { status: data.announcement.status },
+  });
+  return res.json({ announcement: data.announcement });
+}
+
+async function postArchiveAnnouncement(req, res) {
+  const data = await adminService.archiveAdminAnnouncement(req.params.id, req.user.id);
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: 'Archived',
+    target: data.announcement.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.announcement.id}`,
+    description: 'Archived announcement',
+    beforeState: { status: data.before.status },
+    afterState: { status: data.announcement.status },
+  });
+  return res.json({ announcement: data.announcement });
+}
+
+async function patchPinAnnouncement(req, res) {
+  const data = await adminService.togglePinAdminAnnouncement(
+    req.params.id,
+    req.user.id,
+    req.body?.pinned
+  );
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: data.announcement.pinned ? 'Pinned' : 'Unpinned',
+    target: data.announcement.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.announcement.id}`,
+    description: data.announcement.pinned ? 'Pinned announcement to top' : 'Unpinned announcement',
+    beforeState: { pinned: data.before.pinned },
+    afterState: { pinned: data.announcement.pinned },
+  });
+  return res.json({ announcement: data.announcement });
+}
+
+async function deleteAnnouncement(req, res) {
+  const data = await adminService.deleteAdminAnnouncement(req.params.id);
+  await writeAuditLog({
+    req,
+    module: 'Announcements',
+    action: 'Deleted',
+    target: data.before.title,
+    entityType: 'Announcement',
+    recordId: `ANN-${data.id}`,
+    description: 'Deleted draft announcement',
+    beforeState: data.before,
+  });
+  return res.json({ deleted: true, id: data.id });
 }
 
 async function getEmployees(req, res) {
@@ -172,7 +303,8 @@ async function patchLeave(req, res) {
     req.params.id,
     status,
     req.user.fullName,
-    remark
+    remark,
+    req.user.id
   );
   await writeAuditLog({
     req,
@@ -184,7 +316,13 @@ async function patchLeave(req, res) {
     description: remark
       ? `${status} leave request — "${String(remark).slice(0, 200)}"`
       : `${status} leave request`,
-    afterState: { status: leave.status, reviewedBy: leave.reviewedBy },
+    afterState: {
+      status: leave.status,
+      reviewedBy: leave.reviewedBy,
+      reviewedAt: leave.reviewedAt,
+      days: leave.days,
+      remark: leave.remark,
+    },
   });
   return res.json({ leave });
 }
@@ -205,11 +343,16 @@ async function getPayments(_req, res) {
 }
 
 async function patchPaymentStatus(req, res) {
-  const { status } = req.body;
+  const { status, failureReason = '', note = '' } = req.body;
   if (!status) {
     return res.status(400).json({ error: 'Payment status is required' });
   }
-  const payment = await adminService.updateAdminPaymentStatus(req.params.id, status);
+  const payment = await adminService.updateAdminPaymentStatus(
+    req.params.id,
+    status,
+    failureReason || note,
+    req.user.id
+  );
   await writeAuditLog({
     req,
     module: payment.type === 'Salary' ? 'Payroll' : 'Finance',
@@ -217,8 +360,16 @@ async function patchPaymentStatus(req, res) {
     target: `${payment.name} (${payment.type})`,
     entityType: 'Payment',
     recordId: payment.id,
-    description: `${payment.type} payment marked ${payment.status}`,
-    afterState: { status: payment.status, amount: payment.amount },
+    description:
+      payment.status === 'Failed'
+        ? `${payment.type} payment marked Failed — "${payment.failureReason}"`
+        : `${payment.type} payment marked ${payment.status}`,
+    afterState: {
+      status: payment.status,
+      amount: payment.amount,
+      ...(payment.failureReason ? { failureReason: payment.failureReason } : {}),
+      ...(payment.retryCount ? { retryCount: payment.retryCount } : {}),
+    },
   });
   return res.json({ payment });
 }
@@ -577,7 +728,16 @@ module.exports = {
   getCompanyFinance,
   getViewLogs,
   getAuditLogs,
+  exportAuditLogs,
   getAuditLog,
+  getAnnouncements,
+  getAnnouncement,
+  postAnnouncement,
+  patchAnnouncement,
+  postPublishAnnouncement,
+  postArchiveAnnouncement,
+  patchPinAnnouncement,
+  deleteAnnouncement,
   getEmployees,
   getEmployee,
   postEmployee,

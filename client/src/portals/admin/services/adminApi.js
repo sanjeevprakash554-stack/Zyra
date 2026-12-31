@@ -47,9 +47,33 @@ export const ADMIN_ENDPOINTS = {
   PROJECTS: ENDPOINTS.ADMIN.PROJECTS,
   MILESTONE: ENDPOINTS.ADMIN.MILESTONE,
   COMPANY_FINANCE: ENDPOINTS.ADMIN.COMPANY_FINANCE,
+  ANNOUNCEMENTS: '/api/admin/announcements',
+  ANNOUNCEMENT_BY_ID: (id) => `/api/admin/announcements/${id}`,
+  ANNOUNCEMENT_PUBLISH: (id) => `/api/admin/announcements/${id}/publish`,
+  ANNOUNCEMENT_ARCHIVE: (id) => `/api/admin/announcements/${id}/archive`,
+  ANNOUNCEMENT_PIN: (id) => `/api/admin/announcements/${id}/pin`,
   AUDIT_LOGS: '/api/admin/audit-logs',
+  AUDIT_LOGS_EXPORT: '/api/admin/audit-logs/export',
   AUDIT_LOG_BY_ID: (id) => `/api/admin/audit-logs/${id}`,
   VIEW_LOGS: ENDPOINTS.ADMIN.VIEW_LOGS,
+  SETTINGS: '/api/admin/settings',
+  SETTINGS_RESET: '/api/admin/settings/reset',
+  EXPENSES: '/api/admin/expenses',
+  EXPENSE_BY_ID: (id) => `/api/admin/expenses/${id}`,
+  EXPENSE_SUBMIT: (id) => `/api/admin/expenses/${id}/submit`,
+  EXPENSE_APPROVE: (id) => `/api/admin/expenses/${id}/approve`,
+  EXPENSE_REJECT: (id) => `/api/admin/expenses/${id}/reject`,
+  EXPENSE_MARK_PAID: (id) => `/api/admin/expenses/${id}/mark-paid`,
+  PAYROLL_RUNS: '/api/admin/payroll-runs',
+  PAYROLL_RUN_BY_ID: (id) => `/api/admin/payroll-runs/${id}`,
+  PAYROLL_RUN_STATUS: (id) => `/api/admin/payroll-runs/${id}/status`,
+  FAILED_PAYMENTS: '/api/admin/payments/failed',
+  PAYMENT_RETRY: (id) => `/api/admin/payments/${id}/retry`,
+  PAYMENT_RESOLVE: (id) => `/api/admin/payments/${id}/resolve`,
+  PROJECT_DOCUMENTS: (projectId) => `/api/admin/projects/${projectId}/documents`,
+  DOCUMENT_DOWNLOAD: (docId) => `/api/admin/documents/${docId}/download`,
+  DOCUMENT_DELETE: (docId) => `/api/admin/documents/${docId}`,
+  LEAVE_CANCEL: (id) => `/api/admin/leaves/${id}/cancel`,
 };
 
 export function isApiMode() {
@@ -160,10 +184,10 @@ export function fetchAdminPayments(token) {
   return apiRequest(ADMIN_ENDPOINTS.PAYMENTS, { token });
 }
 
-export function updateAdminPaymentStatus(id, status, token) {
+export function updateAdminPaymentStatus(id, status, token, failureReason = '') {
   return apiRequest(ADMIN_ENDPOINTS.PAYMENT_STATUS(id), {
     method: 'PATCH',
-    body: { status },
+    body: failureReason ? { status, failureReason } : { status },
     token,
   });
 }
@@ -431,4 +455,273 @@ export function fetchAdminAuditLogs(params = {}, token) {
 
 export function fetchAdminAuditLogById(id, token) {
   return apiRequest(ADMIN_ENDPOINTS.AUDIT_LOG_BY_ID(id), { token });
+}
+
+export async function exportAdminAuditLogsCsv(params = {}, token) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '' && val !== 'all') {
+      qs.set(key, String(val));
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await fetch(`${ENV.API_HOST}${ADMIN_ENDPOINTS.AUDIT_LOGS_EXPORT}${suffix}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Audit export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const rowCount = Number(res.headers.get('X-Export-Row-Count') || 0);
+  const truncated = res.headers.get('X-Export-Truncated') === 'true';
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'zyra-system-audit-log.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  return { rowCount, truncated };
+}
+
+export function fetchAdminAnnouncements(params = {}, token) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '' && val !== 'all') {
+      qs.set(key, String(val));
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest(`${ADMIN_ENDPOINTS.ANNOUNCEMENTS}${suffix}`, { token });
+}
+
+export function fetchAdminAnnouncementById(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_BY_ID(id), { token });
+}
+
+export function createAdminAnnouncement(payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENTS, {
+    method: 'POST',
+    body: payload,
+    token,
+  });
+}
+
+export function updateAdminAnnouncement(id, payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_BY_ID(id), {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+}
+
+export function publishAdminAnnouncement(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_PUBLISH(id), {
+    method: 'POST',
+    token,
+  });
+}
+
+export function archiveAdminAnnouncement(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_ARCHIVE(id), {
+    method: 'POST',
+    token,
+  });
+}
+
+export function togglePinAdminAnnouncement(id, pinned, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_PIN(id), {
+    method: 'PATCH',
+    body: pinned !== undefined ? { pinned } : {},
+    token,
+  });
+}
+
+export function deleteAdminAnnouncement(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.ANNOUNCEMENT_BY_ID(id), {
+    method: 'DELETE',
+    token,
+  });
+}
+
+// --- Phase 7: System Settings ---
+export function fetchAdminSettings(token) {
+  return apiRequest(ADMIN_ENDPOINTS.SETTINGS, { token });
+}
+
+export function saveAdminSettingsApi(payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.SETTINGS, {
+    method: 'PUT',
+    body: payload,
+    token,
+  });
+}
+
+export function resetAdminSettingsApi(token) {
+  return apiRequest(ADMIN_ENDPOINTS.SETTINGS_RESET, {
+    method: 'POST',
+    token,
+  });
+}
+
+// --- Phase 7: Expenses ---
+export function fetchAdminExpenses(params = {}, token) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '' && val !== 'all') {
+      qs.set(key, String(val));
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest(`${ADMIN_ENDPOINTS.EXPENSES}${suffix}`, { token });
+}
+
+export function createAdminExpense(payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSES, {
+    method: 'POST',
+    body: payload,
+    token,
+  });
+}
+
+export function updateAdminExpense(id, payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSE_BY_ID(id), {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+}
+
+export function submitAdminExpense(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSE_SUBMIT(id), {
+    method: 'POST',
+    token,
+  });
+}
+
+export function approveAdminExpense(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSE_APPROVE(id), {
+    method: 'POST',
+    token,
+  });
+}
+
+export function rejectAdminExpense(id, rejectionReason, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSE_REJECT(id), {
+    method: 'POST',
+    body: { rejectionReason },
+    token,
+  });
+}
+
+export function markAdminExpensePaid(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.EXPENSE_MARK_PAID(id), {
+    method: 'POST',
+    token,
+  });
+}
+
+// --- Phase 7: Payroll Runs ---
+export function fetchAdminPayrollRuns(token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYROLL_RUNS, { token });
+}
+
+export function fetchAdminPayrollRunById(id, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYROLL_RUN_BY_ID(id), { token });
+}
+
+export function createAdminPayrollRun(payload, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYROLL_RUNS, {
+    method: 'POST',
+    body: payload,
+    token,
+  });
+}
+
+export function updateAdminPayrollRunStatus(id, status, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYROLL_RUN_STATUS(id), {
+    method: 'PATCH',
+    body: { status },
+    token,
+  });
+}
+
+// --- Phase 7: Failed Payments ---
+export function fetchFailedPayments(params = {}, token) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '') {
+      qs.set(key, String(val));
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest(`${ADMIN_ENDPOINTS.FAILED_PAYMENTS}${suffix}`, { token });
+}
+
+export function retryAdminPayment(id, note, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYMENT_RETRY(id), {
+    method: 'POST',
+    body: { note: note || '' },
+    token,
+  });
+}
+
+export function resolveAdminPayment(id, resolutionNote, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PAYMENT_RESOLVE(id), {
+    method: 'POST',
+    body: { resolutionNote: resolutionNote || '' },
+    token,
+  });
+}
+
+// --- Phase 7: Project Documents ---
+export function fetchProjectDocuments(projectId, token) {
+  return apiRequest(ADMIN_ENDPOINTS.PROJECT_DOCUMENTS(projectId), { token });
+}
+
+export function uploadProjectDocumentApi(projectId, file, milestoneId, token) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (milestoneId) formData.append('milestoneId', String(milestoneId));
+  return apiRequest(ADMIN_ENDPOINTS.PROJECT_DOCUMENTS(projectId), {
+    method: 'POST',
+    body: formData,
+    token,
+    isFormData: true,
+  });
+}
+
+export async function downloadProjectDocumentBlob(docId, fallbackName, token) {
+  const res = await fetch(`${ENV.API_HOST}${ADMIN_ENDPOINTS.DOCUMENT_DOWNLOAD(docId)}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Download failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fallbackName || `document-${docId}`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function deleteProjectDocumentApi(docId, token) {
+  return apiRequest(ADMIN_ENDPOINTS.DOCUMENT_DELETE(docId), {
+    method: 'DELETE',
+    token,
+  });
+}
+
+// --- Phase 7: Leave Cancel ---
+export function cancelAdminLeaveApi(id, reason, token) {
+  return apiRequest(ADMIN_ENDPOINTS.LEAVE_CANCEL(id), {
+    method: 'POST',
+    body: { reason: reason || '' },
+    token,
+  });
 }

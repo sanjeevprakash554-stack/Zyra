@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownUp,
   Download,
   Eye,
-  FileCheck,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
-  Wallet,
 } from 'lucide-react';
 import { BRAND } from '../../../config/brand';
+import { AUDIT_MODULE_OPTIONS, AUDIT_SEVERITY_OPTIONS } from '../../../seed/admin.seed';
+import { csvEscape, downloadCsv } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -18,23 +20,8 @@ import Pill from '../../../components/ui/Pill';
 import AdminPageHeader from '../components/AdminPageHeader';
 import FilterBar from '../components/FilterBar';
 import EmptyState from '../components/EmptyState';
+import { exportAdminAuditLogsCsv } from '../services/adminApi';
 import { useAdminStore } from '../services/adminStore';
-
-const AUDIT_MODULE_OPTIONS = [
-  'Auth',
-  'Security',
-  'Leave',
-  'Finance',
-  'Payroll',
-  'Attendance',
-  'Announcements',
-  'Departments',
-  'Designations',
-  'User & Roles',
-  'Settings',
-  'Employees',
-  'Projects',
-];
 
 function getModuleTone(mod) {
   if (mod === 'Attendance') return 'blue';
@@ -44,19 +31,10 @@ function getModuleTone(mod) {
   return 'blue';
 }
 
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(csv, filename) {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function getSeverityTone(severity) {
+  if (severity === 'Critical') return 'red';
+  if (severity === 'Warning') return 'orange';
+  return 'blue';
 }
 
 function formatJsonBlock(obj) {
@@ -70,9 +48,13 @@ function formatJsonBlock(obj) {
 
 export default function ViewLogPage() {
   const {
+    token,
     dataMode,
     auditLogs,
     auditLogsLoading,
+    auditLogsError,
+    auditAvailableActions,
+    auditLogPermissions,
     apiAuditPagination,
     refreshAuditLogs,
     viewLogs,
@@ -81,33 +63,46 @@ export default function ViewLogPage() {
   } = useAdminStore();
   const { showToast } = useToast();
   const isApi = dataMode === 'api';
+  const canExport = !isApi || Boolean(auditLogPermissions?.export);
 
   const [activeTab, setActiveTab] = useState('system');
   const [search, setSearch] = useState('');
+  const [actorFilter, setActorFilter] = useState('');
   const [moduleFilter, setModuleFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
+  const [severityFilter, setSeverityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [sortDir, setSortDir] = useState('desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [exporting, setExporting] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
 
-  const loadApiAudit = useCallback(async () => {
-    if (!isApi) return true;
-    return refreshAuditLogs({
+  const buildFilterParams = useCallback(
+    () => ({
       search,
+      actor: actorFilter,
       module: moduleFilter,
       action: actionFilter,
+      severity: severityFilter,
       status: statusFilter,
       from: fromDate,
       to: toDate,
       sortDir,
+    }),
+    [search, actorFilter, moduleFilter, actionFilter, severityFilter, statusFilter, fromDate, toDate, sortDir]
+  );
+
+  const loadApiAudit = useCallback(async () => {
+    if (!isApi) return true;
+    return refreshAuditLogs({
+      ...buildFilterParams(),
       page,
       pageSize,
     });
-  }, [isApi, refreshAuditLogs, search, moduleFilter, actionFilter, statusFilter, fromDate, toDate, sortDir, page, pageSize]);
+  }, [isApi, refreshAuditLogs, buildFilterParams, page, pageSize]);
 
   useEffect(() => {
     if (isApi) {
@@ -122,20 +117,19 @@ export default function ViewLogPage() {
   }, [isApi, refreshViewLogs]);
 
   const actionOptions = useMemo(() => {
-    const unique = Array.from(new Set(auditLogs.map((e) => e.action).filter(Boolean))).sort();
+    const source = isApi && auditAvailableActions.length
+      ? auditAvailableActions
+      : auditLogs.map((e) => e.action).filter(Boolean);
+    const unique = Array.from(new Set(source)).sort();
     return [{ value: 'all', label: 'All actions' }, ...unique.map((a) => ({ value: a, label: a }))];
-  }, [auditLogs]);
+  }, [isApi, auditAvailableActions, auditLogs]);
 
   const kpis = useMemo(
     () => ({
       total: isApi ? apiAuditPagination.total : auditLogs.length,
       attendance: viewLogs.length,
-      leave: auditLogs.filter((e) => e.module === 'Leave').length,
-      financeConfig: auditLogs.filter((e) =>
-        ['Finance', 'Payroll', 'Projects', 'Announcements', 'Settings', 'Employees', 'Security', 'Auth'].includes(
-          e.module
-        )
-      ).length,
+      warnings: auditLogs.filter((e) => (e.severity || 'Information') === 'Warning').length,
+      critical: auditLogs.filter((e) => (e.severity || 'Information') === 'Critical').length,
     }),
     [isApi, apiAuditPagination.total, auditLogs, viewLogs.length]
   );
@@ -143,31 +137,41 @@ export default function ViewLogPage() {
   const filteredSystemLogs = useMemo(() => {
     if (isApi) return auditLogs;
     const q = search.trim().toLowerCase();
+    const actorQ = actorFilter.trim().toLowerCase();
     const list = auditLogs.filter((e) => {
       if (moduleFilter !== 'all' && e.module !== moduleFilter) return false;
       if (actionFilter !== 'all' && e.action !== actionFilter) return false;
+      if (severityFilter !== 'all' && (e.severity || 'Information') !== severityFilter) return false;
       if (statusFilter !== 'all' && (e.status || 'success') !== statusFilter) return false;
-      if (fromDate && e.sortTs && e.sortTs < new Date(fromDate).getTime()) return false;
+      if (actorQ) {
+        const actorHaystack = `${e.actor || ''} ${e.actorEmail || ''} ${e.actorRole || ''}`.toLowerCase();
+        if (!actorHaystack.includes(actorQ)) return false;
+      }
+      if (fromDate && e.sortTs) {
+        const start = new Date(`${fromDate}T00:00:00.000Z`).getTime();
+        if (e.sortTs < start) return false;
+      }
       if (toDate && e.sortTs) {
-        const end = new Date(toDate);
-        end.setUTCHours(23, 59, 59, 999);
-        if (e.sortTs > end.getTime()) return false;
+        const end = new Date(`${toDate}T23:59:59.999Z`).getTime();
+        if (e.sortTs > end) return false;
       }
       if (!q) return true;
-      return `${e.timestamp} ${e.actor} ${e.module} ${e.action} ${e.description} ${e.target} ${e.recordId}`
+      return `${e.timestamp} ${e.actor} ${e.actorRole || ''} ${e.module} ${e.action} ${e.severity || ''} ${e.description} ${e.target} ${e.recordId}`
         .toLowerCase()
         .includes(q);
     });
     return [...list].sort((a, b) =>
       sortDir === 'desc' ? (b.sortTs || 0) - (a.sortTs || 0) : (a.sortTs || 0) - (b.sortTs || 0)
     );
-  }, [isApi, auditLogs, search, moduleFilter, actionFilter, statusFilter, fromDate, toDate, sortDir]);
+  }, [isApi, auditLogs, search, actorFilter, moduleFilter, actionFilter, severityFilter, statusFilter, fromDate, toDate, sortDir]);
 
   const filteredViewLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = viewLogs.filter((log) => {
       if (!q) return true;
-      return `${log.viewer} ${log.target} ${log.timestamp}`.toLowerCase().includes(q);
+      return `${log.viewer} ${log.viewerRole || ''} ${log.target} ${log.resource || ''} ${log.timestamp}`
+        .toLowerCase()
+        .includes(q);
     });
     return [...list].sort((a, b) =>
       sortDir === 'desc' ? (b.sortTs || 0) - (a.sortTs || 0) : (a.sortTs || 0) - (b.sortTs || 0)
@@ -180,8 +184,10 @@ export default function ViewLogPage() {
   function handleTabChange(nextTab) {
     if (nextTab !== activeTab) {
       setSearch('');
+      setActorFilter('');
       setModuleFilter('all');
       setActionFilter('all');
+      setSeverityFilter('all');
       setStatusFilter('all');
       setFromDate('');
       setToDate('');
@@ -192,8 +198,10 @@ export default function ViewLogPage() {
 
   function resetFilters() {
     setSearch('');
+    setActorFilter('');
     setModuleFilter('all');
     setActionFilter('all');
+    setSeverityFilter('all');
     setStatusFilter('all');
     setFromDate('');
     setToDate('');
@@ -209,16 +217,18 @@ export default function ViewLogPage() {
     }
   }
 
-  function handleExportCsv() {
+  async function handleExportCsv() {
     if (activeTab === 'attendance') {
       if (!filteredViewLogs.length) {
         showToast('No attendance view logs to export');
         return;
       }
-      const headers = ['Viewed By', 'Whose Record', 'Date and Time', 'Persistence'];
+      const headers = ['Viewed By', 'Viewer Role', 'Target Employee', 'Viewed Resource', 'Date and Time', 'Persistence'];
       const rows = filteredViewLogs.map((l) => [
         l.viewer,
+        l.viewerRole || 'admin',
         l.target,
+        l.resource || 'Attendance History',
         l.timestamp,
         l.persistence || 'Session only',
       ]);
@@ -230,6 +240,27 @@ export default function ViewLogPage() {
       return;
     }
 
+    if (isApi) {
+      if (!canExport) {
+        showToast('You do not have permission to export audit logs');
+        return;
+      }
+      setExporting(true);
+      try {
+        const result = await exportAdminAuditLogsCsv(buildFilterParams(), token);
+        showToast(
+          result.truncated
+            ? `Exported first ${result.rowCount} matching audit events (export limit reached)`
+            : `Exported ${result.rowCount} filtered audit log events`
+        );
+      } catch (err) {
+        showToast(err.message || 'Unable to export audit logs');
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
     if (!filteredSystemLogs.length) {
       showToast('No system audit events to export');
       return;
@@ -238,9 +269,11 @@ export default function ViewLogPage() {
       'Timestamp',
       'Actor',
       'Actor Email',
+      'Actor Role',
       'Module',
       'Action',
-      'Status',
+      'Severity',
+      'Result',
       'Target',
       'Description',
       'Record ID',
@@ -251,8 +284,10 @@ export default function ViewLogPage() {
       e.timestamp,
       e.actor,
       e.actorEmail || '',
+      e.actorRole || e.role || '',
       e.module,
       e.action,
+      e.severity || 'Information',
       e.status || 'success',
       e.target || '',
       e.description,
@@ -267,8 +302,18 @@ export default function ViewLogPage() {
     showToast(`Exported ${filteredSystemLogs.length} audit log events`);
   }
 
+  const hasActiveFilters = Boolean(
+    search ||
+      actorFilter ||
+      moduleFilter !== 'all' ||
+      actionFilter !== 'all' ||
+      severityFilter !== 'all' ||
+      statusFilter !== 'all' ||
+      fromDate ||
+      toDate
+  );
   const activeExportCount =
-    activeTab === 'attendance' ? filteredViewLogs.length : filteredSystemLogs.length;
+    activeTab === 'attendance' ? filteredViewLogs.length : totalCount;
   const isBusy = activeTab === 'attendance' ? viewLogsLoading : auditLogsLoading;
 
   return (
@@ -297,15 +342,17 @@ export default function ViewLogPage() {
               <ArrowDownUp size={15} />
               {sortDir === 'desc' ? 'Newest first' : 'Oldest first'}
             </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={handleExportCsv}
-              disabled={!activeExportCount}
-            >
-              <Download size={15} />
-              Export CSV
-            </button>
+            {(activeTab === 'attendance' || canExport) && (
+              <button
+                type="button"
+                className="btn"
+                onClick={handleExportCsv}
+                disabled={!activeExportCount || exporting}
+              >
+                <Download size={15} />
+                {exporting ? 'Exporting…' : 'Export CSV'}
+              </button>
+            )}
           </>
         }
       />
@@ -330,18 +377,18 @@ export default function ViewLogPage() {
         </div>
         <div className="admin-kpi-card tone-orange">
           <StatCard
-            label="Leave decisions"
-            value={kpis.leave}
-            note="Approvals & rejections"
-            icon={<FileCheck size={17} />}
+            label="Warnings"
+            value={kpis.warnings}
+            note={isApi ? 'On current page' : 'Sensitive changes'}
+            icon={<AlertTriangle size={17} />}
           />
         </div>
-        <div className="admin-kpi-card tone-green">
+        <div className="admin-kpi-card tone-red">
           <StatCard
-            label="Security & config"
-            value={kpis.financeConfig}
-            note="Auth, payroll, roles & staff"
-            icon={<Wallet size={17} />}
+            label="Critical events"
+            value={kpis.critical}
+            note={isApi ? 'On current page' : 'Security & high-impact'}
+            icon={<ShieldAlert size={17} />}
           />
         </div>
       </section>
@@ -377,8 +424,8 @@ export default function ViewLogPage() {
           }}
           searchPlaceholder={
             activeTab === 'attendance'
-              ? 'Search viewer, employee, or timestamp…'
-              : 'Search actor, module, action, description, ID…'
+              ? 'Search viewer, role, employee, or timestamp…'
+              : 'Search actor, module, action, target, description, ID…'
           }
           filters={
             activeTab === 'system'
@@ -407,15 +454,28 @@ export default function ViewLogPage() {
                     options: actionOptions,
                   },
                   {
+                    key: 'severity',
+                    label: 'Filter by severity',
+                    value: severityFilter,
+                    onChange: (v) => {
+                      setSeverityFilter(v);
+                      setPage(1);
+                    },
+                    options: [
+                      { value: 'all', label: 'All severities' },
+                      ...AUDIT_SEVERITY_OPTIONS.map((s) => ({ value: s, label: s })),
+                    ],
+                  },
+                  {
                     key: 'status',
-                    label: 'Filter by status',
+                    label: 'Filter by result',
                     value: statusFilter,
                     onChange: (v) => {
                       setStatusFilter(v);
                       setPage(1);
                     },
                     options: [
-                      { value: 'all', label: 'All statuses' },
+                      { value: 'all', label: 'All results' },
                       { value: 'success', label: 'Success' },
                       { value: 'failure', label: 'Failure' },
                     ],
@@ -428,6 +488,19 @@ export default function ViewLogPage() {
 
         {activeTab === 'system' && (
           <div className="admin-filter-controls" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+            <label htmlFor="auditActor" className="muted" style={{ fontSize: 12 }}>
+              Actor:
+            </label>
+            <input
+              id="auditActor"
+              type="text"
+              value={actorFilter}
+              placeholder="Name, email, or role…"
+              onChange={(e) => {
+                setActorFilter(e.target.value);
+                setPage(1);
+              }}
+            />
             <label htmlFor="auditFrom" className="muted" style={{ fontSize: 12 }}>
               From:
             </label>
@@ -458,18 +531,34 @@ export default function ViewLogPage() {
         {activeTab === 'system' ? (
           auditLogsLoading ? (
             <p className="muted" style={{ padding: '20px 0' }}>Loading audit logs…</p>
+          ) : isApi && auditLogsError ? (
+            <EmptyState
+              icon={<ShieldCheck size={20} />}
+              title={
+                /forbidden|permission|unauthorized|denied/i.test(auditLogsError)
+                  ? 'Access restricted'
+                  : 'Unable to load audit logs'
+              }
+              description={auditLogsError}
+              action={
+                <button type="button" className="btn secondary small" onClick={handleRefresh}>
+                  <RefreshCw size={14} />
+                  Retry
+                </button>
+              }
+            />
           ) : filteredSystemLogs.length ? (
             <>
               <DataTable
                 headers={[
                   'Timestamp',
-                  'Actor',
+                  'Actor & Role',
                   'Module',
                   'Action',
-                  'Status',
-                  'Description',
-                  'Record ID',
-                  'Persistence',
+                  'Severity',
+                  'Target',
+                  'Result',
+                  'Details',
                 ]}
               >
                 {filteredSystemLogs.map((entry) => (
@@ -481,23 +570,29 @@ export default function ViewLogPage() {
                     <td style={{ whiteSpace: 'nowrap' }}>{entry.timestamp}</td>
                     <td>
                       <b>{entry.actor}</b>
-                      {entry.actorEmail && <span className="admin-emp-sub">{entry.actorEmail}</span>}
+                      <span className="admin-emp-sub">
+                        {entry.actorRole || entry.role || 'system'}
+                        {entry.actorEmail ? ` · ${entry.actorEmail}` : ''}
+                      </span>
                     </td>
                     <td>
                       <Pill tone={getModuleTone(entry.module)}>{entry.module}</Pill>
                     </td>
                     <td>{entry.action}</td>
                     <td>
+                      <Pill tone={getSeverityTone(entry.severity || 'Information')}>
+                        {entry.severity || 'Information'}
+                      </Pill>
+                    </td>
+                    <td>{entry.target || '—'}</td>
+                    <td>
                       <Pill tone={entry.status === 'failure' ? 'red' : 'green'}>
                         {entry.status === 'failure' ? 'Failure' : 'Success'}
                       </Pill>
                     </td>
-                    <td>{entry.description}</td>
-                    <td className="muted">{entry.recordId || '—'}</td>
-                    <td>
-                      <Pill tone={entry.persistence === 'API / Database' ? 'green' : 'orange'}>
-                        {entry.persistence}
-                      </Pill>
+                    <td style={{ maxWidth: 260 }}>
+                      <span>{entry.description || '—'}</span>
+                      {entry.recordId && <span className="admin-emp-sub">{entry.recordId}</span>}
                     </td>
                   </tr>
                 ))}
@@ -549,14 +644,14 @@ export default function ViewLogPage() {
           ) : (
             <EmptyState
               icon={<ShieldCheck size={20} />}
-              title={totalCount ? 'No matching audit events' : 'No audit events recorded yet'}
+              title={hasActiveFilters ? 'No matching audit events' : 'No audit events recorded yet'}
               description={
-                totalCount
-                  ? 'Try adjusting your search, date range, or filter selections.'
-                  : 'Security, role, user, department, designation, leave, payroll, and project actions are logged automatically.'
+                hasActiveFilters
+                  ? 'Try adjusting your search, actor, severity, date range, or filter selections.'
+                  : 'Security, role, user, department, designation, leave, payroll, announcement, and settings actions are logged automatically.'
               }
               action={
-                (search || moduleFilter !== 'all' || actionFilter !== 'all' || statusFilter !== 'all' || fromDate || toDate) && (
+                hasActiveFilters && (
                   <button type="button" className="btn secondary small" onClick={resetFilters}>
                     Clear filters
                   </button>
@@ -565,13 +660,17 @@ export default function ViewLogPage() {
             />
           )
         ) : filteredViewLogs.length ? (
-          <DataTable headers={['Viewed by', 'Whose record', 'Date and time', 'Persistence']}>
+          <DataTable headers={['Viewer', 'Role', 'Target employee', 'Viewed resource', 'Timestamp', 'Persistence']}>
             {filteredViewLogs.map((log) => (
               <tr key={log.id}>
                 <td>
                   <b>{log.viewer}</b>
                 </td>
+                <td>
+                  <Pill tone="blue">{log.viewerRole || 'admin'}</Pill>
+                </td>
                 <td>{log.target}</td>
+                <td>{log.resource || 'Attendance History'}</td>
                 <td>{log.timestamp}</td>
                 <td>
                   <Pill tone={log.persistence === 'API / Database' ? 'green' : 'orange'}>
@@ -605,13 +704,15 @@ export default function ViewLogPage() {
         {isApi ? (
           <>
             Persistence &amp; immutability: Audit logs are <b>append-only</b> in PostgreSQL via{' '}
-            <code>GET /api/admin/audit-logs</code> (protected by <code>Audit Logs:View</code>) and
-            automatically redact passwords, hashes, tokens, session IDs, and secrets.
+            <code>GET /api/admin/audit-logs</code> (protected by <code>Audit Logs:View</code>) and{' '}
+            <code>GET /api/admin/audit-logs/export</code> (<code>Audit Logs:Export</code>). Passwords,
+            hashes, tokens, session IDs, keys, and sensitive values are automatically redacted.
           </>
         ) : (
           <>
             Persistence disclosure: Running in <b>Demo mode</b>. Audit entries shown above are{' '}
-            <b>Session only</b>. Switch to API mode for persistent PostgreSQL audit logs.
+            <b>Session only</b> seed and session events. Switch to API mode for persistent PostgreSQL
+            audit logs.
           </>
         )}
       </p>
@@ -633,6 +734,10 @@ export default function ViewLogPage() {
                 <span>Actor</span>
                 <b>{selectedLog.actor}</b>
               </div>
+              <div className="admin-detail-row">
+                <span>Role</span>
+                <Pill tone="blue">{selectedLog.actorRole || selectedLog.role || 'system'}</Pill>
+              </div>
               {selectedLog.actorEmail && (
                 <div className="admin-detail-row">
                   <span>Actor email</span>
@@ -640,7 +745,13 @@ export default function ViewLogPage() {
                 </div>
               )}
               <div className="admin-detail-row">
-                <span>Status</span>
+                <span>Severity</span>
+                <Pill tone={getSeverityTone(selectedLog.severity || 'Information')}>
+                  {selectedLog.severity || 'Information'}
+                </Pill>
+              </div>
+              <div className="admin-detail-row">
+                <span>Result</span>
                 <Pill tone={selectedLog.status === 'failure' ? 'red' : 'green'}>
                   {selectedLog.status === 'failure' ? 'Failure' : 'Success'}
                 </Pill>

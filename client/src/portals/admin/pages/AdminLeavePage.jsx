@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../../../config/brand';
 import { LEAVE_STATUS_OPTIONS, LEAVE_TYPE_OPTIONS } from '../../../seed/admin.seed';
+import { csvEscape, downloadCsv } from '../../../utils/spreadsheet';
 import { useToast } from '../../../context/ToastContext';
 import StatCard from '../../../components/ui/StatCard';
 import DataTable from '../../../components/ui/DataTable';
@@ -31,11 +32,6 @@ function getStatusTone(status) {
   if (status === 'Approved') return 'green';
   if (status === 'Rejected') return 'red';
   return 'orange';
-}
-
-function csvEscape(val) {
-  const s = String(val ?? '');
-  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export default function AdminLeavePage() {
@@ -243,16 +239,6 @@ export default function AdminLeavePage() {
     const fileSuffix = activeTab === 'history' ? 'leave-history' : 'leave-requests';
     downloadCsv(csv, `${BRAND.NAME.toLowerCase()}-${fileSuffix}.csv`);
     showToast(`Exported ${filteredRequests.length} leave records`);
-  }
-
-  function downloadCsv(csv, filename) {
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   function openEmployeeHistory(empName) {

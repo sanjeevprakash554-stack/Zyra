@@ -64,6 +64,7 @@ export const INITIAL_ATTENDANCE_MONTHLY_TREND = [
 ];
 
 export const ANNOUNCEMENT_CATEGORIES = ['Policy', 'Event', 'Payroll', 'General', 'Urgent'];
+export const ANNOUNCEMENT_PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
 export const ANNOUNCEMENT_STATUS_OPTIONS = ['Draft', 'Published', 'Archived'];
 export const ANNOUNCEMENT_AUDIENCE_OPTIONS = [
   'All',
@@ -90,6 +91,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     title: 'December Payroll Cut-off',
     category: 'Payroll',
     audience: 'All',
+    priority: 'High',
     status: 'Published',
     pinned: true,
     publishDate: '2026-12-26',
@@ -103,6 +105,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     title: 'New Year Office Holiday Schedule',
     category: 'Event',
     audience: 'All',
+    priority: 'Normal',
     status: 'Published',
     pinned: true,
     publishDate: '2026-12-27',
@@ -116,6 +119,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     title: 'Q1 Performance Review Cycle',
     category: 'Policy',
     audience: 'Employees',
+    priority: 'Normal',
     status: 'Published',
     pinned: false,
     publishDate: '2026-12-29',
@@ -129,6 +133,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     title: 'Annual Security Awareness Refresh',
     category: 'Urgent',
     audience: 'Engineering',
+    priority: 'Urgent',
     status: 'Draft',
     pinned: false,
     publishDate: '2027-01-05',
@@ -752,6 +757,7 @@ export const INITIAL_SYSTEM_SETTINGS = {
   casualLeaveQuota: DEFAULT_ANNUAL_LEAVE_QUOTA.Casual,
   medicalLeaveQuota: DEFAULT_ANNUAL_LEAVE_QUOTA.Medical,
   annualLeaveQuota: DEFAULT_ANNUAL_LEAVE_QUOTA.Annual,
+  leaveApprovalRequired: true,
 
   // Payroll & Notifications
   payCycleDay: 30,
@@ -986,6 +992,7 @@ export const PERMISSION_MODULES = [
   'Tasks & Projects',
   'Finance & Payroll',
   'Reports & Analytics',
+  'Announcements',
   'Audit Logs',
   'User Management',
   'Settings',
@@ -1029,20 +1036,22 @@ function buildPresetPermissions(level) {
     } else if (level === 'finance') {
       perms[mod] = ['Finance & Payroll', 'Reports & Analytics'].includes(mod)
         ? ['View', 'Create', 'Edit', 'Approve', 'Export']
-        : ['Dashboard', 'Attendance', 'Employee Management'].includes(mod)
+        : ['Dashboard', 'Attendance', 'Employee Management', 'Announcements'].includes(mod)
           ? ['View']
           : [];
     } else if (level === 'manager') {
       perms[mod] = ['Dashboard', 'Attendance', 'Leave Management', 'Tasks & Projects'].includes(mod)
         ? ['View', 'Create', 'Edit', 'Approve']
-        : ['Employee Management', 'Departments', 'Designations', 'Reports & Analytics'].includes(mod)
+        : ['Employee Management', 'Departments', 'Designations', 'Reports & Analytics', 'Announcements'].includes(mod)
           ? ['View']
           : [];
     } else {
       // employee
       perms[mod] = ['Dashboard', 'Attendance', 'Leave Management', 'Tasks & Projects'].includes(mod)
         ? ['View', 'Create']
-        : [];
+        : mod === 'Announcements'
+          ? ['View']
+          : [];
     }
   });
   return perms;
@@ -1142,6 +1151,129 @@ export const ADMIN_USER_META = {
   'Vikram K': { customRoleName: 'Employee', lastLogin: 'Dec 29 · 05:42 PM' },
   'Priya M': { customRoleName: 'Managing Director', lastLogin: 'Today · 08:59 AM' },
 };
+
+export const AUDIT_SEVERITY_OPTIONS = ['Information', 'Warning', 'Critical'];
+
+export const AUDIT_MODULE_OPTIONS = [
+  'Auth',
+  'Security',
+  'User & Roles',
+  'Departments',
+  'Designations',
+  'Employees',
+  'Attendance',
+  'Leave',
+  'Projects',
+  'Finance',
+  'Payroll',
+  'Announcements',
+  'Settings',
+];
+
+export const INITIAL_DEMO_AUDIT_LOGS = [
+  {
+    id: 'demo-audit-1',
+    sortTs: Date.UTC(2026, 11, 30, 10, 45, 0),
+    timestamp: '30/12/2026, 04:15:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Announcements',
+    action: 'Published',
+    target: 'Q1 Performance Review Cycle',
+    entityType: 'Announcement',
+    recordId: 'ANN-3',
+    severity: 'Information',
+    status: 'success',
+    description: 'Published policy announcement for Employees audience',
+    persistence: 'Session only',
+  },
+  {
+    id: 'demo-audit-2',
+    sortTs: Date.UTC(2026, 11, 30, 9, 20, 0),
+    timestamp: '30/12/2026, 02:50:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Settings',
+    action: 'Updated',
+    target: 'Organisation settings',
+    entityType: 'SystemSetting',
+    recordId: 'SYS-CONFIG',
+    severity: 'Warning',
+    status: 'success',
+    description: 'Updated shift grace minutes and leave notification preferences',
+    persistence: 'Session only',
+  },
+  {
+    id: 'demo-audit-3',
+    sortTs: Date.UTC(2026, 11, 29, 12, 10, 0),
+    timestamp: '29/12/2026, 05:40:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Security',
+    action: 'Permissions Updated',
+    target: 'Finance Manager (ROL-006)',
+    entityType: 'RolePermission',
+    recordId: 'ROL-006',
+    severity: 'Critical',
+    status: 'success',
+    description: 'Updated role permission matrix for Finance & Payroll module',
+    persistence: 'Session only',
+  },
+  {
+    id: 'demo-audit-4',
+    sortTs: Date.UTC(2026, 11, 29, 8, 5, 0),
+    timestamp: '29/12/2026, 01:35:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Payroll',
+    action: 'Payroll Run Created',
+    target: 'December 2026 (2026-12)',
+    entityType: 'PayrollRun',
+    recordId: 'PR-2026-12',
+    severity: 'Information',
+    status: 'success',
+    description: 'Created payroll run snapshot for active employees',
+    persistence: 'Session only',
+  },
+  {
+    id: 'demo-audit-5',
+    sortTs: Date.UTC(2026, 11, 28, 11, 30, 0),
+    timestamp: '28/12/2026, 05:00:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Leave',
+    action: 'Approved',
+    target: 'Arun K (Dec 30 – Dec 31)',
+    entityType: 'LeaveRequest',
+    recordId: 'LV-204',
+    severity: 'Information',
+    status: 'success',
+    description: 'Approved annual leave request',
+    persistence: 'Session only',
+  },
+  {
+    id: 'demo-audit-6',
+    sortTs: Date.UTC(2026, 11, 27, 7, 15, 0),
+    timestamp: '27/12/2026, 12:45:00 pm',
+    actor: 'Priya M',
+    actorEmail: `admin@${BRAND.DEMO_DOMAIN}`,
+    actorRole: 'admin',
+    module: 'Departments',
+    action: 'Created',
+    target: 'Operations',
+    entityType: 'Department',
+    recordId: 'DEPT-006',
+    severity: 'Information',
+    status: 'success',
+    description: 'Created department DEPT-006',
+    persistence: 'Session only',
+  },
+];
 
 export const ADMIN_MODULE_ROADMAP = [
   { key: 'overview', label: 'Admin Overview', path: '/app/admin/overview', phase: 1, ready: true },

@@ -1,15 +1,28 @@
 import * as XLSX from 'xlsx';
 import { BRAND } from '../config/brand';
 
-export function downloadInviteTemplate() {
-  const csv = 'email,access\narun@company.com,employee\nsara@company.com,admin\n';
+export function csvEscape(val) {
+  let s = String(val ?? '');
+  // Neutralize spreadsheet formula injection (CWE-1236)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function downloadCsv(csv, filename) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${BRAND.NAME.toLowerCase()}-invitation-template.csv`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function downloadInviteTemplate() {
+  const csv = 'email,access\narun@company.com,employee\nsara@company.com,admin\n';
+  downloadCsv(csv, `${BRAND.NAME.toLowerCase()}-invitation-template.csv`);
 }
 
 function parseCsvLine(line) {

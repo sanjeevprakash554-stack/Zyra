@@ -6,7 +6,11 @@ const { calculateGrossSalary, calculatePayableDays } = require('../../utils/payr
 const { generateInviteToken, generatePasswordResetToken } = require('../../utils/token');
 const { revokeSessionById, revokeAllUserSessions } = require('../../utils/session');
 const { sendPasswordResetEmail } = require('../../utils/mailer');
-const { sanitizeAuditValue } = require('../../utils/audit');
+const {
+  VALID_AUDIT_SEVERITIES,
+  classifyAuditSeverity,
+  sanitizeAuditValue,
+} = require('../../utils/audit');
 const {
   PERMISSION_MODULES,
   PERMISSION_ACTIONS,
@@ -41,6 +45,15 @@ const SAFE_USER_SELECT = {
   leavingDate: true,
   resignationRequestedDate: true,
   employmentStatus: true,
+  phone: true,
+  employmentType: true,
+  workLocation: true,
+  managerName: true,
+  dateOfBirth: true,
+  gender: true,
+  address: true,
+  emergencyContact: true,
+  avatarUrl: true,
   presentDays: true,
   paidLeaves: true,
   holidays: true,
@@ -58,14 +71,18 @@ function createHttpError(status, message) {
 
 function formatEmployeeRecord(user) {
   const status =
-    user.employmentStatus === 'exited' ? 'Inactive' : 'Active';
+    user.employmentStatus === 'exited'
+      ? 'Inactive'
+      : user.employmentStatus === 'on_leave'
+        ? 'On Leave'
+        : 'Active';
 
   return {
     id: user.id,
     employeeCode: `ZYR-${String(user.id).padStart(3, '0')}`,
     fullName: user.fullName,
     email: user.email,
-    phone: '',
+    phone: user.phone || '',
     role: user.role,
     customRoleId: user.customRoleId ?? null,
     customRoleCode: user.customRole?.code || '',
@@ -81,15 +98,91 @@ function formatEmployeeRecord(user) {
     lastLoginAt: user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null,
     employmentStatus: user.employmentStatus,
     status,
-    employmentType: 'Full-time',
-    workLocation: 'Office',
-    managerName: '',
-    dateOfBirth: '',
-    gender: 'Prefer not to say',
-    address: '',
-    emergencyContact: '',
-    avatarUrl: '',
+    employmentType: user.employmentType || 'Full-time',
+    workLocation: user.workLocation || 'Office',
+    managerName: user.managerName || '',
+    dateOfBirth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().slice(0, 10) : '',
+    gender: user.gender || 'Prefer not to say',
+    address: user.address || '',
+    emergencyContact: user.emergencyContact || '',
+    avatarUrl: user.avatarUrl || '',
   };
+}
+
+const VALID_EMPLOYMENT_TYPES = new Set(['Full-time', 'Part-time', 'Contract', 'Intern']);
+const VALID_WORK_LOCATIONS = new Set(['Office', 'Hybrid', 'Remote']);
+const VALID_GENDERS = new Set(['Male', 'Female', 'Non-binary', 'Prefer not to say']);
+
+function validateEmployeeProfileFields(payload = {}, isCreate = false) {
+  const out = {};
+  if (payload.phone !== undefined) {
+    const cleanPhone = String(payload.phone ?? '').trim();
+    if (cleanPhone && !/^[+\d\s()-]{7,20}$/.test(cleanPhone)) {
+      throw createHttpError(400, 'Enter a valid phone number.');
+    }
+    out.phone = cleanPhone || null;
+  }
+  if (payload.employmentType !== undefined) {
+    const cleanType = String(payload.employmentType ?? '').trim();
+    if (cleanType && !VALID_EMPLOYMENT_TYPES.has(cleanType)) {
+      throw createHttpError(400, 'Invalid employment type.');
+    }
+    out.employmentType = cleanType || 'Full-time';
+  } else if (isCreate) {
+    out.employmentType = 'Full-time';
+  }
+  if (payload.workLocation !== undefined) {
+    const cleanLoc = String(payload.workLocation ?? '').trim();
+    if (cleanLoc && !VALID_WORK_LOCATIONS.has(cleanLoc)) {
+      throw createHttpError(400, 'Invalid work location.');
+    }
+    out.workLocation = cleanLoc || 'Office';
+  } else if (isCreate) {
+    out.workLocation = 'Office';
+  }
+  if (payload.managerName !== undefined) {
+    out.managerName = String(payload.managerName ?? '').trim().slice(0, 120) || null;
+  }
+  if (payload.dateOfBirth !== undefined) {
+    if (payload.dateOfBirth === '' || payload.dateOfBirth === null) {
+      out.dateOfBirth = null;
+    } else {
+      const dob = new Date(payload.dateOfBirth);
+      if (Number.isNaN(dob.getTime())) {
+        throw createHttpError(400, 'Date of birth is invalid.');
+      }
+      if (dob.getTime() > Date.now()) {
+        throw createHttpError(400, 'Date of birth cannot be in the future.');
+      }
+      out.dateOfBirth = dob;
+    }
+  }
+  if (payload.gender !== undefined) {
+    const cleanGender = String(payload.gender ?? '').trim();
+    if (cleanGender && !VALID_GENDERS.has(cleanGender)) {
+      throw createHttpError(400, 'Invalid gender selection.');
+    }
+    out.gender = cleanGender || 'Prefer not to say';
+  } else if (isCreate) {
+    out.gender = 'Prefer not to say';
+  }
+  if (payload.address !== undefined) {
+    out.address = String(payload.address ?? '').trim().slice(0, 300) || null;
+  }
+  if (payload.emergencyContact !== undefined) {
+    out.emergencyContact = String(payload.emergencyContact ?? '').trim().slice(0, 160) || null;
+  }
+  if (payload.avatarUrl !== undefined) {
+    const cleanUrl = String(payload.avatarUrl ?? '').trim();
+    if (cleanUrl && !/^https?:\/\/.+|^data:image\/.+/.test(cleanUrl)) {
+      throw createHttpError(400, 'Avatar URL must be a valid http(s) or image data URL.');
+    }
+    if (cleanUrl.length > 500000) {
+      throw createHttpError(400, 'Avatar image URL is too large.');
+    }
+    out.avatarUrl = cleanUrl || null;
+  }
+  return out;
 }
 
 async function getAllProjects() {
@@ -130,13 +223,17 @@ async function getCompanyFinanceSummary() {
 }
 
 async function getAttendanceViewLogs() {
-  return prisma.attendanceViewLog.findMany({
+  const rows = await prisma.attendanceViewLog.findMany({
     include: {
       viewer: { select: { fullName: true } },
       targetUser: { select: { fullName: true } },
     },
     orderBy: { viewedAt: 'desc' },
   });
+  return rows.map((row) => ({
+    ...row,
+    resource: 'Attendance History',
+  }));
 }
 
 async function listEmployees(query = {}) {
@@ -151,8 +248,10 @@ async function listEmployees(query = {}) {
   }
   if (status === 'Inactive') {
     where.employmentStatus = 'exited';
+  } else if (status === 'On Leave') {
+    where.employmentStatus = 'on_leave';
   } else if (status === 'Active') {
-    where.employmentStatus = { not: 'exited' };
+    where.employmentStatus = { notIn: ['exited', 'on_leave'] };
   }
 
   const users = await prisma.user.findMany({
@@ -170,11 +269,6 @@ async function listEmployees(query = {}) {
         .toLowerCase()
         .includes(q)
     );
-  }
-
-  if (status === 'On Leave') {
-    // Prisma schema currently has no dedicated on_leave enum value.
-    employees = [];
   }
 
   return employees;
@@ -238,7 +332,13 @@ async function createEmployee(payload = {}, callerAuth = null) {
 
   const tempPassword = payload.password || crypto.randomBytes(12).toString('hex');
   const passwordHash = await bcrypt.hash(tempPassword, 10);
-  const employmentStatus = payload.status === 'Inactive' ? 'exited' : 'active';
+  const employmentStatus =
+    payload.status === 'Inactive'
+      ? 'exited'
+      : payload.status === 'On Leave'
+        ? 'on_leave'
+        : 'active';
+  const profileFields = validateEmployeeProfileFields(payload, true);
 
   const orgLinks = await resolveOrgLinks({
     department,
@@ -263,6 +363,7 @@ async function createEmployee(payload = {}, callerAuth = null) {
       joiningDate,
       leavingDate: employmentStatus === 'exited' ? new Date() : null,
       employmentStatus,
+      ...profileFields,
     },
     select: SAFE_USER_SELECT,
   });
@@ -400,10 +501,15 @@ async function updateEmployee(id, payload = {}, requestingUserId = null, callerA
   if (payload.status === 'Inactive') {
     data.employmentStatus = 'exited';
     data.leavingDate = existing.leavingDate || new Date();
+  } else if (payload.status === 'On Leave') {
+    data.employmentStatus = 'on_leave';
+    data.leavingDate = null;
   } else if (payload.status === 'Active') {
     data.employmentStatus = 'active';
     data.leavingDate = null;
   }
+
+  Object.assign(data, validateEmployeeProfileFields(payload, false));
 
   const updated = await prisma.user.update({
     where: { id: numericId },
@@ -447,22 +553,14 @@ async function updateEmployeeStatus(id, status, requestingUserId) {
     }
   }
 
-  if (status === 'On Leave') {
-    // Preserve HR lifecycle enum integrity until schema adds an on_leave enum value.
-    const formatted = formatEmployeeRecord(existing);
-    return {
-      ...formatted,
-      status: 'On Leave',
-      persistenceNote: 'On Leave is returned for display; add on_leave to Prisma EmploymentStatus for full persistence.',
-    };
-  }
-
   const updated = await prisma.user.update({
     where: { id: numericId },
     data:
       status === 'Inactive'
         ? { employmentStatus: 'exited', leavingDate: new Date() }
-        : { employmentStatus: 'active', leavingDate: null },
+        : status === 'On Leave'
+          ? { employmentStatus: 'on_leave', leavingDate: null }
+          : { employmentStatus: 'active', leavingDate: null },
     select: SAFE_USER_SELECT,
   });
 
@@ -784,11 +882,66 @@ function estimateLeaveDaysServer(datesText = '') {
 
 const DEFAULT_ANNUAL_QUOTA = 26;
 
+const VALID_LEAVE_STATUSES = new Set(['Pending', 'Approved', 'Rejected', 'Cancelled']);
+const VALID_LEAVE_TYPES = new Set(['Casual', 'Medical', 'Annual', 'Personal', 'Unpaid', 'Other']);
+
+function formatLeaveRow(row) {
+  const days =
+    row.days !== null && row.days !== undefined
+      ? Number(row.days)
+      : estimateLeaveDaysServer(row.dates);
+  return {
+    id: row.id,
+    employeeId: row.userId,
+    employeeCode: `ZYR-${String(row.userId).padStart(3, '0')}`,
+    name: row.user?.fullName || 'Unknown',
+    employeeName: row.user?.fullName || 'Unknown',
+    department: row.user?.department || 'Unassigned',
+    designation: row.user?.jobTitle || '—',
+    avatarUrl: row.user?.avatarUrl || '',
+    dates: row.dates,
+    startDate: row.startDate ? new Date(row.startDate).toISOString().slice(0, 10) : '',
+    endDate: row.endDate ? new Date(row.endDate).toISOString().slice(0, 10) : '',
+    reason: row.reason,
+    leaveType: row.leaveType || 'Personal',
+    days,
+    appliedAt: row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : '',
+    status: row.status,
+    reviewedBy: row.reviewedBy || '',
+    reviewedById: row.reviewedById ?? null,
+    reviewedAt: row.reviewedAt ? new Date(row.reviewedAt).toISOString().slice(0, 10) : '',
+    remark: row.remark || row.rejectionReason || '',
+    rejectionReason: row.rejectionReason || '',
+    cancelledAt: row.cancelledAt ? new Date(row.cancelledAt).toISOString().slice(0, 10) : '',
+    cancellationReason: row.cancellationReason || '',
+    balanceDeducted: Boolean(row.balanceDeducted),
+  };
+}
+
+function parseLeaveDateRange(startRaw, endRaw) {
+  if (!startRaw && !endRaw) return { startDate: null, endDate: null, computedDays: null };
+  if (!startRaw || !endRaw) {
+    throw createHttpError(400, 'Both leave start date and end date are required.');
+  }
+  const s = new Date(startRaw);
+  const e = new Date(endRaw);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
+    throw createHttpError(400, 'Leave start and end dates must be valid.');
+  }
+  const sKey = s.toISOString().slice(0, 10);
+  const eKey = e.toISOString().slice(0, 10);
+  if (eKey < sKey) {
+    throw createHttpError(400, 'Leave end date cannot be earlier than start date.');
+  }
+  const diffDays = Math.round((new Date(eKey).getTime() - new Date(sKey).getTime()) / 86400000) + 1;
+  return { startDate: s, endDate: e, computedDays: diffDays };
+}
+
 async function listAdminLeaves(query = {}) {
   const { search = '', status = '', department = '' } = query;
   const where = {};
 
-  if (status && status !== 'all' && ['Pending', 'Approved', 'Rejected'].includes(status)) {
+  if (status && status !== 'all' && VALID_LEAVE_STATUSES.has(status)) {
     where.status = status;
   }
 
@@ -801,31 +954,14 @@ async function listAdminLeaves(query = {}) {
           fullName: true,
           department: true,
           jobTitle: true,
+          avatarUrl: true,
         },
       },
     },
     orderBy: { createdAt: 'desc' },
   });
 
-  let leaves = rows.map((row) => ({
-    id: row.id,
-    employeeId: row.userId,
-    employeeCode: `ZYR-${String(row.userId).padStart(3, '0')}`,
-    name: row.user?.fullName || 'Unknown',
-    employeeName: row.user?.fullName || 'Unknown',
-    department: row.user?.department || 'Unassigned',
-    designation: row.user?.jobTitle || '—',
-    avatarUrl: '',
-    dates: row.dates,
-    reason: row.reason,
-    leaveType: 'Personal',
-    days: estimateLeaveDaysServer(row.dates),
-    appliedAt: row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : '',
-    status: row.status,
-    reviewedBy: row.reviewedBy || '',
-    reviewedAt: '',
-    remark: '',
-  }));
+  let leaves = rows.map(formatLeaveRow);
 
   if (department && department !== 'all') {
     leaves = leaves.filter((l) => l.department === department);
@@ -833,7 +969,7 @@ async function listAdminLeaves(query = {}) {
   if (search && search.trim()) {
     const q = search.trim().toLowerCase();
     leaves = leaves.filter((l) =>
-      `${l.employeeCode} ${l.employeeName} ${l.department} ${l.reason} ${l.dates} ${l.status}`
+      `${l.employeeCode} ${l.employeeName} ${l.department} ${l.leaveType} ${l.reason} ${l.dates} ${l.status}`
         .toLowerCase()
         .includes(q)
     );
@@ -842,97 +978,214 @@ async function listAdminLeaves(query = {}) {
   return leaves;
 }
 
-async function reviewAdminLeave(leaveId, status, reviewerName, remark = '') {
+async function reviewAdminLeave(leaveId, status, reviewerName, remark = '', reviewerUserId = null) {
   const numericId = Number(leaveId);
   if (!Number.isInteger(numericId) || numericId <= 0) {
     throw createHttpError(400, 'Invalid leave request ID');
   }
-  if (!['Approved', 'Rejected'].includes(status)) {
-    throw createHttpError(400, 'Status must be Approved or Rejected');
+  if (!['Approved', 'Rejected', 'Cancelled'].includes(status)) {
+    throw createHttpError(400, 'Status must be Approved, Rejected, or Cancelled');
   }
-  if (status === 'Rejected' && !String(remark || '').trim()) {
+  const cleanRemark = String(remark || '').trim().slice(0, 500);
+  if (status === 'Rejected' && !cleanRemark) {
     throw createHttpError(400, 'A remark is required when rejecting a leave request');
   }
 
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.leaveRequest.findUnique({
+      where: { id: numericId },
+      include: {
+        user: {
+          select: { id: true, fullName: true, department: true, jobTitle: true, avatarUrl: true, paidLeaves: true },
+        },
+      },
+    });
+    if (!existing) {
+      throw createHttpError(404, 'Leave request not found');
+    }
+
+    if (status === 'Cancelled') {
+      if (!['Pending', 'Approved'].includes(existing.status)) {
+        throw createHttpError(409, `Cannot cancel a leave request that is already ${existing.status.toLowerCase()}.`);
+      }
+      const cancelledDays =
+        existing.days !== null && existing.days !== undefined
+          ? Number(existing.days)
+          : estimateLeaveDaysServer(existing.dates);
+      const updated = await tx.leaveRequest.update({
+        where: { id: numericId },
+        data: {
+          status: 'Cancelled',
+          cancelledAt: new Date(),
+          cancellationReason: cleanRemark || 'Cancelled by Admin',
+          balanceDeducted: false,
+        },
+        include: {
+          user: { select: { id: true, fullName: true, department: true, jobTitle: true, avatarUrl: true } },
+        },
+      });
+      if (existing.status === 'Approved' && existing.balanceDeducted && existing.leaveType !== 'Unpaid') {
+        const nextPaidLeaves = Math.max(0, Number(existing.user?.paidLeaves || 0) - Math.max(1, Math.round(cancelledDays)));
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: { paidLeaves: nextPaidLeaves },
+        });
+      }
+      return formatLeaveRow(updated);
+    }
+
+    if (existing.status !== 'Pending') {
+      throw createHttpError(
+        409,
+        `Leave request was already ${existing.status.toLowerCase()}${existing.reviewedBy ? ` by ${existing.reviewedBy}` : ''}.`
+      );
+    }
+
+    const leaveDays =
+      existing.days !== null && existing.days !== undefined
+        ? Number(existing.days)
+        : estimateLeaveDaysServer(existing.dates);
+    const shouldDeduct = status === 'Approved' && existing.leaveType !== 'Unpaid';
+
+    const updated = await tx.leaveRequest.update({
+      where: { id: numericId },
+      data: {
+        status,
+        reviewedBy: reviewerName || 'Admin',
+        reviewedById: reviewerUserId ? Number(reviewerUserId) : null,
+        reviewedAt: new Date(),
+        days: leaveDays,
+        remark: cleanRemark || null,
+        rejectionReason: status === 'Rejected' ? cleanRemark : null,
+        balanceDeducted: shouldDeduct,
+      },
+      include: {
+        user: { select: { id: true, fullName: true, department: true, jobTitle: true, avatarUrl: true } },
+      },
+    });
+
+    if (shouldDeduct) {
+      await tx.user.update({
+        where: { id: existing.userId },
+        data: { paidLeaves: { increment: Math.max(1, Math.round(leaveDays)) } },
+      });
+    }
+
+    return formatLeaveRow(updated);
+  });
+}
+
+async function updateAdminLeaveDetails(leaveId, payload = {}) {
+  const numericId = Number(leaveId);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'Invalid leave request ID');
+  }
   const existing = await prisma.leaveRequest.findUnique({
     where: { id: numericId },
-    include: { user: { select: { id: true, fullName: true, department: true, jobTitle: true } } },
+    include: { user: { select: { id: true, fullName: true, department: true, jobTitle: true, avatarUrl: true } } },
   });
-  if (!existing) {
-    throw createHttpError(404, 'Leave request not found');
-  }
+  if (!existing) throw createHttpError(404, 'Leave request not found');
   if (existing.status !== 'Pending') {
-    throw createHttpError(
-      409,
-      `Leave request was already ${existing.status.toLowerCase()}${existing.reviewedBy ? ` by ${existing.reviewedBy}` : ''}.`
-    );
+    throw createHttpError(409, 'Only Pending leave requests can have their details updated.');
+  }
+
+  const nextLeaveType =
+    payload.leaveType !== undefined ? String(payload.leaveType).trim() : existing.leaveType;
+  if (!VALID_LEAVE_TYPES.has(nextLeaveType)) {
+    throw createHttpError(400, 'Invalid leave type.');
+  }
+
+  const range =
+    payload.startDate !== undefined || payload.endDate !== undefined
+      ? parseLeaveDateRange(
+          payload.startDate ?? existing.startDate,
+          payload.endDate ?? existing.endDate
+        )
+      : { startDate: existing.startDate, endDate: existing.endDate, computedDays: existing.days };
+
+  const nextDays =
+    payload.days !== undefined
+      ? Number(payload.days)
+      : range.computedDays ?? existing.days ?? estimateLeaveDaysServer(existing.dates);
+  if (Number.isNaN(nextDays) || nextDays <= 0 || nextDays > 365) {
+    throw createHttpError(400, 'Leave days must be between 0.5 and 365.');
   }
 
   const updated = await prisma.leaveRequest.update({
     where: { id: numericId },
     data: {
-      status,
-      reviewedBy: reviewerName || 'Admin',
+      leaveType: nextLeaveType,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      days: nextDays,
+      dates:
+        payload.dates !== undefined && String(payload.dates).trim()
+          ? String(payload.dates).trim()
+          : existing.dates,
+      reason:
+        payload.reason !== undefined
+          ? String(payload.reason).trim().slice(0, 500) || '—'
+          : existing.reason,
+      remark:
+        payload.remark !== undefined ? String(payload.remark).trim().slice(0, 500) || null : existing.remark,
     },
-    include: { user: { select: { id: true, fullName: true, department: true, jobTitle: true } } },
+    include: { user: { select: { id: true, fullName: true, department: true, jobTitle: true, avatarUrl: true } } },
   });
 
-  return {
-    id: updated.id,
-    employeeId: updated.userId,
-    employeeCode: `ZYR-${String(updated.userId).padStart(3, '0')}`,
-    name: updated.user?.fullName || 'Unknown',
-    employeeName: updated.user?.fullName || 'Unknown',
-    department: updated.user?.department || 'Unassigned',
-    designation: updated.user?.jobTitle || '—',
-    dates: updated.dates,
-    reason: updated.reason,
-    days: estimateLeaveDaysServer(updated.dates),
-    status: updated.status,
-    reviewedBy: updated.reviewedBy || '',
-    remark: String(remark || '').trim(),
-  };
+  return { before: formatLeaveRow(existing), leave: formatLeaveRow(updated) };
 }
 
 async function getAdminLeaveBalances() {
-  const [users, leaves] = await Promise.all([
+  const [users, leaves, settings] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
         fullName: true,
         department: true,
         jobTitle: true,
+        avatarUrl: true,
         paidLeaves: true,
       },
       orderBy: { id: 'asc' },
     }),
     prisma.leaveRequest.findMany({
-      select: { userId: true, dates: true, status: true },
+      select: { userId: true, dates: true, days: true, status: true, balanceDeducted: true },
     }),
+    prisma.systemSetting ? prisma.systemSetting.findUnique({ where: { key: 'default' } }) : null,
   ]);
+
+  const quota = settings
+    ? Number(settings.casualLeaveQuota || 0) +
+      Number(settings.medicalLeaveQuota || 0) +
+      Number(settings.annualLeaveQuota || 0) || DEFAULT_ANNUAL_QUOTA
+    : DEFAULT_ANNUAL_QUOTA;
 
   return users.map((u) => {
     const userLeaves = leaves.filter((l) => l.userId === u.id);
-    const approvedDays = userLeaves
+    // Avoid double-counting leaves already deducted into user.paidLeaves via transaction
+    const unSyncedApprovedDays = userLeaves
+      .filter((l) => l.status === 'Approved' && !l.balanceDeducted)
+      .reduce((acc, l) => acc + (l.days !== null && l.days !== undefined ? Number(l.days) : estimateLeaveDaysServer(l.dates)), 0);
+    const totalApprovedDays = userLeaves
       .filter((l) => l.status === 'Approved')
-      .reduce((acc, l) => acc + estimateLeaveDaysServer(l.dates), 0);
+      .reduce((acc, l) => acc + (l.days !== null && l.days !== undefined ? Number(l.days) : estimateLeaveDaysServer(l.dates)), 0);
     const pendingDays = userLeaves
       .filter((l) => l.status === 'Pending')
-      .reduce((acc, l) => acc + estimateLeaveDaysServer(l.dates), 0);
-    const used = (u.paidLeaves || 0) + approvedDays;
-    const remaining = Math.max(0, DEFAULT_ANNUAL_QUOTA - used);
-    const utilizationPct = Math.min(100, Math.round((used / DEFAULT_ANNUAL_QUOTA) * 100));
+      .reduce((acc, l) => acc + (l.days !== null && l.days !== undefined ? Number(l.days) : estimateLeaveDaysServer(l.dates)), 0);
+    const used = (u.paidLeaves || 0) + unSyncedApprovedDays;
+    const remaining = Math.max(0, quota - used);
+    const utilizationPct = Math.min(100, Math.round((used / quota) * 100));
 
     return {
       id: u.id,
       employeeCode: `ZYR-${String(u.id).padStart(3, '0')}`,
       fullName: u.fullName,
-      avatarUrl: '',
+      avatarUrl: u.avatarUrl || '',
       department: u.department || 'Unassigned',
       designation: u.jobTitle || '—',
-      quota: DEFAULT_ANNUAL_QUOTA,
+      quota,
       baselineUsed: u.paidLeaves || 0,
-      approvedDays,
+      approvedDays: totalApprovedDays,
       used,
       pendingDays,
       remaining,
@@ -978,10 +1231,15 @@ async function getAdminPayrollSummary() {
       employeeCode: `ZYR-${String(u.id).padStart(3, '0')}`,
       fullName: u.fullName,
       email: u.email,
-      avatarUrl: '',
+      avatarUrl: u.avatarUrl || '',
       department: u.department || 'Unassigned',
       designation: u.jobTitle || '—',
-      employmentStatus: u.employmentStatus === 'exited' ? 'Inactive' : 'Active',
+      employmentStatus:
+        u.employmentStatus === 'exited'
+          ? 'Inactive'
+          : u.employmentStatus === 'on_leave'
+            ? 'On Leave'
+            : 'Active',
       workingDays,
       payableDays,
       baseSalary: u.monthlySalary,
@@ -994,10 +1252,13 @@ async function getAdminPayrollSummary() {
       netSalary,
       status: matchedPayment?.status || 'Pending',
       paymentId: matchedPayment?.id || null,
-      note: '',
+      note: matchedPayment?.failureReason || matchedPayment?.resolutionNote || '',
+      failureReason: matchedPayment?.failureReason || '',
       updatedAt: matchedPayment?.paidAt
         ? new Date(matchedPayment.paidAt).toISOString().slice(0, 10)
-        : '',
+        : matchedPayment?.updatedAt
+          ? new Date(matchedPayment.updatedAt).toISOString().slice(0, 10)
+          : '',
     };
   });
 
@@ -1009,6 +1270,7 @@ async function getAdminPayrollSummary() {
       netTotal: Math.round(rows.reduce((a, r) => a + r.netSalary, 0) * 100) / 100,
       paidCount: rows.filter((r) => r.status === 'Paid').length,
       pendingCount: rows.filter((r) => r.status === 'Pending').length,
+      failedCount: rows.filter((r) => r.status === 'Failed').length,
       workingDays,
     },
   };
@@ -1016,7 +1278,10 @@ async function getAdminPayrollSummary() {
 
 async function listAdminPayments() {
   const rows = await prisma.payment.findMany({
-    include: { user: { select: { fullName: true } } },
+    include: {
+      user: { select: { fullName: true } },
+      resolvedBy: { select: { id: true, fullName: true, email: true } },
+    },
     orderBy: { createdAt: 'desc' },
   });
 
@@ -1029,6 +1294,13 @@ async function listAdminPayments() {
     due: p.dueDate,
     status: p.status,
     paidAt: p.paidAt ? new Date(p.paidAt).toISOString().slice(0, 10) : '',
+    failureReason: p.failureReason || '',
+    retryCount: Number(p.retryCount || 0),
+    lastRetryAt: p.lastRetryAt ? new Date(p.lastRetryAt).toISOString() : null,
+    retryHistory: Array.isArray(p.retryHistory) ? p.retryHistory : [],
+    resolvedAt: p.resolvedAt ? new Date(p.resolvedAt).toISOString() : null,
+    resolvedByName: p.resolvedBy?.fullName || '',
+    resolutionNote: p.resolutionNote || '',
   }));
 
   return {
@@ -1037,6 +1309,7 @@ async function listAdminPayments() {
       total: payments.reduce((a, p) => a + p.amount, 0),
       paid: payments.filter((p) => p.status === 'Paid').reduce((a, p) => a + p.amount, 0),
       pending: payments.filter((p) => p.status === 'Pending').reduce((a, p) => a + p.amount, 0),
+      failed: payments.filter((p) => p.status === 'Failed').reduce((a, p) => a + p.amount, 0),
       reimbursements: payments
         .filter((p) => p.type === 'Reimbursement')
         .reduce((a, p) => a + p.amount, 0),
@@ -1044,16 +1317,17 @@ async function listAdminPayments() {
   };
 }
 
-async function updateAdminPaymentStatus(paymentId, status) {
+async function updateAdminPaymentStatus(paymentId, status, failureReason = '', actorUserId = null) {
   const numericId = Number(paymentId);
   if (!Number.isInteger(numericId) || numericId <= 0) {
     throw createHttpError(400, 'Invalid payment ID');
   }
-  if (!['Pending', 'Paid'].includes(status)) {
-    throw createHttpError(
-      400,
-      'Payment status must be Pending or Paid in the current database schema.'
-    );
+  if (!['Pending', 'Paid', 'Failed'].includes(status)) {
+    throw createHttpError(400, 'Payment status must be Pending, Paid, or Failed.');
+  }
+  const cleanReason = String(failureReason || '').trim().slice(0, 500);
+  if (status === 'Failed' && !cleanReason) {
+    throw createHttpError(400, 'A failure reason is required when marking a payment as Failed.');
   }
 
   const existing = await prisma.payment.findUnique({ where: { id: numericId } });
@@ -1061,13 +1335,44 @@ async function updateAdminPaymentStatus(paymentId, status) {
     throw createHttpError(404, 'Payment record not found');
   }
 
+  const data = { status };
+  if (status === 'Paid') {
+    data.paidAt = new Date();
+    if (existing.status === 'Failed') {
+      data.resolvedAt = new Date();
+      data.resolvedById = actorUserId ? Number(actorUserId) : null;
+      data.resolutionNote = cleanReason || 'Resolved and marked Paid';
+    }
+  } else if (status === 'Failed') {
+    data.paidAt = null;
+    data.failureReason = cleanReason;
+  } else if (status === 'Pending') {
+    data.paidAt = null;
+    if (existing.status === 'Failed') {
+      const prevHistory = Array.isArray(existing.retryHistory) ? existing.retryHistory : [];
+      const nextRetry = Number(existing.retryCount || 0) + 1;
+      data.retryCount = nextRetry;
+      data.lastRetryAt = new Date();
+      data.retryHistory = [
+        ...prevHistory,
+        {
+          attempt: nextRetry,
+          retriedAt: new Date().toISOString(),
+          retriedById: actorUserId ? Number(actorUserId) : null,
+          previousReason: existing.failureReason || '',
+          note: cleanReason || 'Queued for retry',
+        },
+      ];
+    }
+  }
+
   const updated = await prisma.payment.update({
     where: { id: numericId },
-    data: {
-      status,
-      paidAt: status === 'Paid' ? new Date() : null,
+    data,
+    include: {
+      user: { select: { fullName: true } },
+      resolvedBy: { select: { id: true, fullName: true, email: true } },
     },
-    include: { user: { select: { fullName: true } } },
   });
 
   return {
@@ -1079,6 +1384,13 @@ async function updateAdminPaymentStatus(paymentId, status) {
     due: updated.dueDate,
     status: updated.status,
     paidAt: updated.paidAt ? new Date(updated.paidAt).toISOString().slice(0, 10) : '',
+    failureReason: updated.failureReason || '',
+    retryCount: Number(updated.retryCount || 0),
+    lastRetryAt: updated.lastRetryAt ? new Date(updated.lastRetryAt).toISOString() : null,
+    retryHistory: Array.isArray(updated.retryHistory) ? updated.retryHistory : [],
+    resolvedAt: updated.resolvedAt ? new Date(updated.resolvedAt).toISOString() : null,
+    resolvedByName: updated.resolvedBy?.fullName || '',
+    resolutionNote: updated.resolutionNote || '',
   };
 }
 
@@ -3063,6 +3375,11 @@ async function deleteAdminRole(id) {
 // ============================================================================
 
 function formatAuditLogRow(row) {
+  const status = row.status === 'failure' ? 'failure' : 'success';
+  const severity =
+    row.severity && VALID_AUDIT_SEVERITIES.has(row.severity)
+      ? row.severity
+      : classifyAuditSeverity({ module: row.module, action: row.action, status });
   return {
     id: row.id,
     actorId: row.actorId ?? null,
@@ -3076,7 +3393,8 @@ function formatAuditLogRow(row) {
     entityType: row.entityType || null,
     recordId: row.recordId || '',
     description: row.description || '',
-    status: row.status === 'failure' ? 'failure' : 'success',
+    status,
+    severity,
     beforeState: row.beforeState !== null && row.beforeState !== undefined ? sanitizeAuditValue(row.beforeState) : null,
     afterState: row.afterState !== null && row.afterState !== undefined ? sanitizeAuditValue(row.afterState) : null,
     ipAddress: row.ipAddress || null,
@@ -3089,54 +3407,68 @@ function formatAuditLogRow(row) {
   };
 }
 
-async function listAdminAuditLogs(query = {}) {
+function buildAuditWhereClause(query = {}) {
   const {
     actor = '',
     module = '',
     action = '',
     entityType = '',
     status = '',
+    severity = '',
     search = '',
     from = '',
     to = '',
-    sortDir = 'desc',
-    page = 1,
-    pageSize = 25,
   } = query;
-
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safePageSize = Math.min(100, Math.max(1, Number.parseInt(pageSize, 10) || 25));
-  const safeSort = String(sortDir).toLowerCase() === 'asc' ? 'asc' : 'desc';
 
   const where = {};
   if (module && module !== 'all') where.module = String(module).trim();
   if (action && action !== 'all') where.action = String(action).trim();
   if (entityType && entityType !== 'all') where.entityType = String(entityType).trim();
-  if (status === 'success' || status === 'failure') where.status = status;
+  if (status && status !== 'all') {
+    if (status !== 'success' && status !== 'failure') {
+      throw createHttpError(400, 'Invalid "status" filter. Must be success or failure.');
+    }
+    where.status = status;
+  }
+  if (severity && severity !== 'all') {
+    if (!VALID_AUDIT_SEVERITIES.has(String(severity).trim())) {
+      throw createHttpError(
+        400,
+        'Invalid "severity" filter. Must be Information, Warning, or Critical.'
+      );
+    }
+    where.severity = String(severity).trim();
+  }
 
   if (actor && String(actor).trim()) {
     const cleanActor = String(actor).trim();
     where.OR = [
       { actorName: { contains: cleanActor, mode: 'insensitive' } },
       { actorEmail: { contains: cleanActor, mode: 'insensitive' } },
+      { actorRole: { contains: cleanActor, mode: 'insensitive' } },
     ];
   }
 
   if (from || to) {
     where.createdAt = {};
+    let parsedFrom = null;
+    let parsedTo = null;
     if (from) {
-      const fromDate = new Date(from);
-      if (Number.isNaN(fromDate.getTime())) throw createHttpError(400, 'Invalid "from" date filter');
-      where.createdAt.gte = fromDate;
+      parsedFrom = parseValidDate(from, '"from" date filter');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(from).trim())) {
+        parsedFrom.setUTCHours(0, 0, 0, 0);
+      }
+      where.createdAt.gte = parsedFrom;
     }
     if (to) {
-      const toDate = new Date(to);
-      if (Number.isNaN(toDate.getTime())) throw createHttpError(400, 'Invalid "to" date filter');
-      // Include end of day when YYYY-MM-DD is supplied
+      parsedTo = parseValidDate(to, '"to" date filter');
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(to).trim())) {
-        toDate.setUTCHours(23, 59, 59, 999);
+        parsedTo.setUTCHours(23, 59, 59, 999);
       }
-      where.createdAt.lte = toDate;
+      where.createdAt.lte = parsedTo;
+    }
+    if (parsedFrom && parsedTo && parsedFrom.getTime() > parsedTo.getTime()) {
+      throw createHttpError(400, '"from" date cannot be later than "to" date.');
     }
   }
 
@@ -3145,6 +3477,7 @@ async function listAdminAuditLogs(query = {}) {
     const searchClauses = [
       { actorName: { contains: q, mode: 'insensitive' } },
       { actorEmail: { contains: q, mode: 'insensitive' } },
+      { actorRole: { contains: q, mode: 'insensitive' } },
       { module: { contains: q, mode: 'insensitive' } },
       { action: { contains: q, mode: 'insensitive' } },
       { target: { contains: q, mode: 'insensitive' } },
@@ -3159,7 +3492,34 @@ async function listAdminAuditLogs(query = {}) {
     }
   }
 
-  const [total, rows] = await Promise.all([
+  return where;
+}
+
+function escapeCsvCell(val) {
+  let s = String(val ?? '');
+  // Neutralize spreadsheet formula injection (CWE-1236)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+async function listAdminAuditLogs(query = {}) {
+  const {
+    sortDir = 'desc',
+    page = 1,
+    pageSize = 25,
+    limit = '',
+  } = query;
+
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const rawLimit = limit !== '' && limit !== undefined ? limit : pageSize;
+  const safePageSize = Math.min(100, Math.max(1, Number.parseInt(rawLimit, 10) || 25));
+  const safeSort = String(sortDir).toLowerCase() === 'asc' ? 'asc' : 'desc';
+
+  const where = buildAuditWhereClause(query);
+
+  const [total, rows, actionRows] = await Promise.all([
     prisma.auditLog.count({ where }),
     prisma.auditLog.findMany({
       where,
@@ -3167,10 +3527,29 @@ async function listAdminAuditLogs(query = {}) {
       skip: (safePage - 1) * safePageSize,
       take: safePageSize,
     }),
+    typeof prisma.auditLog.findMany === 'function'
+      ? prisma.auditLog
+          .findMany({
+            distinct: ['action'],
+            select: { action: true },
+            orderBy: { action: 'asc' },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
 
+  const formatted = rows.map(formatAuditLogRow);
+  const availableActions = Array.from(
+    new Set(
+      [...(Array.isArray(actionRows) ? actionRows : []), ...formatted]
+        .map((r) => r?.action)
+        .filter(Boolean)
+    )
+  ).sort();
+
   return {
-    logs: rows.map(formatAuditLogRow),
+    logs: formatted,
+    availableActions,
     pagination: {
       page: safePage,
       pageSize: safePageSize,
@@ -3178,6 +3557,63 @@ async function listAdminAuditLogs(query = {}) {
       totalPages: Math.max(1, Math.ceil(total / safePageSize)),
     },
     persistence: 'API / Database',
+  };
+}
+
+const MAX_AUDIT_EXPORT_ROWS = 5000;
+
+async function exportAdminAuditLogsCsv(query = {}) {
+  const safeSort = String(query.sortDir || 'desc').toLowerCase() === 'asc' ? 'asc' : 'desc';
+  const where = buildAuditWhereClause(query);
+  const rows = await prisma.auditLog.findMany({
+    where,
+    orderBy: [{ createdAt: safeSort }, { id: safeSort }],
+    take: MAX_AUDIT_EXPORT_ROWS,
+  });
+
+  const headers = [
+    'Timestamp',
+    'Actor',
+    'Actor Email',
+    'Actor Role',
+    'Module',
+    'Action',
+    'Severity',
+    'Result',
+    'Target',
+    'Record ID',
+    'Description',
+    'IP Address',
+    'Persistence',
+  ];
+
+  const lines = [headers.map(escapeCsvCell).join(',')];
+  for (const row of rows.map(formatAuditLogRow)) {
+    lines.push(
+      [
+        row.createdAt || row.timestamp,
+        row.actor,
+        row.actorEmail || '',
+        row.actorRole || '',
+        row.module,
+        row.action,
+        row.severity,
+        row.status,
+        row.target,
+        row.recordId || '',
+        row.description,
+        row.ipAddress || '',
+        row.persistence,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+  }
+
+  return {
+    csv: lines.join('\n'),
+    rowCount: rows.length,
+    truncated: rows.length >= MAX_AUDIT_EXPORT_ROWS,
   };
 }
 
@@ -3193,13 +3629,462 @@ async function getAdminAuditLogById(id) {
   return { log: formatAuditLogRow(row) };
 }
 
+// ============================================================================
+// Phase 7.1 — Persistent Announcements CRUD & Business Rules
+// ============================================================================
+
+const VALID_ANNOUNCEMENT_CATEGORIES = new Set(['Policy', 'Event', 'Payroll', 'General', 'Urgent']);
+const VALID_ANNOUNCEMENT_PRIORITIES = new Set(['Low', 'Normal', 'High', 'Urgent']);
+const VALID_ANNOUNCEMENT_STATUSES = new Set(['Draft', 'Published', 'Archived']);
+
+const ANNOUNCEMENT_USER_SELECT = {
+  id: true,
+  fullName: true,
+  email: true,
+};
+
+const ANNOUNCEMENT_INCLUDE = {
+  createdBy: { select: ANNOUNCEMENT_USER_SELECT },
+  updatedBy: { select: ANNOUNCEMENT_USER_SELECT },
+};
+
+function parseValidDate(val, label) {
+  if (val === undefined || val === null || val === '') return null;
+  if (val instanceof Date) {
+    if (Number.isNaN(val.getTime())) {
+      throw createHttpError(400, `${label} must be a valid date.`);
+    }
+    return val;
+  }
+  const raw = String(val).trim();
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (isoDateMatch) {
+    const [, yStr, mStr, dStr] = isoDateMatch;
+    const year = Number(yStr);
+    const month = Number(mStr);
+    const day = Number(dStr);
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (
+      d.getUTCFullYear() !== year ||
+      d.getUTCMonth() !== month - 1 ||
+      d.getUTCDate() !== day
+    ) {
+      throw createHttpError(400, `${label} must be a valid calendar date.`);
+    }
+    return d;
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) {
+    throw createHttpError(400, `${label} must be a valid date.`);
+  }
+  return d;
+}
+
+function toUtcDateKey(dateVal) {
+  return new Date(dateVal).toISOString().slice(0, 10);
+}
+
+function normalizeRequiredString(value, fieldLabel) {
+  if (typeof value !== 'string') {
+    throw createHttpError(400, `${fieldLabel} must be a valid string.`);
+  }
+  return value.trim();
+}
+
+const BUILTIN_ANNOUNCEMENT_AUDIENCES = new Set(['All', 'HR', 'Employees']);
+
+async function validateAnnouncementAudience(audience) {
+  if (BUILTIN_ANNOUNCEMENT_AUDIENCES.has(audience)) return;
+  if (typeof prisma.department?.findFirst === 'function') {
+    const dept = await prisma.department.findFirst({
+      where: { name: { equals: audience, mode: 'insensitive' } },
+      select: { id: true, name: true },
+    });
+    if (!dept) {
+      throw createHttpError(
+        400,
+        `Invalid audience department "${audience}". Choose All, HR, Employees, or an existing department.`
+      );
+    }
+  }
+}
+
+function formatAnnouncementRow(row) {
+  const content = row.content || '';
+  const expiryKey = row.expiryDate ? new Date(row.expiryDate).toISOString().slice(0, 10) : '';
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const isExpired = Boolean(expiryKey && expiryKey < todayKey);
+  const status = row.status || 'Draft';
+  return {
+    id: row.id,
+    title: row.title,
+    content,
+    detail: content, // UI alias for backward compatibility with existing AnnouncementsPage/Dashboard
+    category: row.category || 'General',
+    audience: row.audience || 'All',
+    priority: row.priority || 'Normal',
+    status,
+    isExpired,
+    isActive: status === 'Published' && !isExpired,
+    pinned: Boolean(row.pinned),
+    publishDate: row.publishDate ? new Date(row.publishDate).toISOString().slice(0, 10) : '',
+    expiryDate: expiryKey,
+    author: row.createdBy?.fullName || 'Admin',
+    createdById: row.createdById ?? null,
+    createdByName: row.createdBy?.fullName || 'Admin',
+    updatedById: row.updatedById ?? null,
+    updatedByName: row.updatedBy?.fullName || '',
+    createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
+    updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString().slice(0, 10) : '',
+    persistence: 'API / Database',
+  };
+}
+
+function validateAnnouncementTransition(currentStatus, nextStatus) {
+  if (currentStatus === nextStatus) return;
+  if ((currentStatus === 'Published' || currentStatus === 'Archived') && nextStatus === 'Draft') {
+    throw createHttpError(
+      409,
+      `Cannot revert a ${currentStatus.toLowerCase()} announcement back to Draft. Archive it to preserve history.`
+    );
+  }
+}
+
+async function listAdminAnnouncements(query = {}) {
+  const {
+    search = '',
+    category = '',
+    audience = '',
+    status = '',
+    priority = '',
+    pinned = '',
+    page = 1,
+    pageSize = 25,
+  } = query;
+
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safePageSize = Math.min(100, Math.max(1, Number.parseInt(pageSize, 10) || 25));
+
+  const where = {};
+  if (category && category !== 'all') where.category = String(category).trim();
+  if (audience && audience !== 'all') where.audience = String(audience).trim();
+  if (priority && priority !== 'all') where.priority = String(priority).trim();
+  if (status && status !== 'all') {
+    if (!VALID_ANNOUNCEMENT_STATUSES.has(status)) {
+      throw createHttpError(400, 'Invalid announcement status filter.');
+    }
+    where.status = status;
+  }
+  if (pinned === 'true') where.pinned = true;
+  if (pinned === 'false') where.pinned = false;
+
+  if (search && String(search).trim()) {
+    const q = String(search).trim();
+    where.OR = [
+      { title: { contains: q, mode: 'insensitive' } },
+      { content: { contains: q, mode: 'insensitive' } },
+      { category: { contains: q, mode: 'insensitive' } },
+      { audience: { contains: q, mode: 'insensitive' } },
+    ];
+  }
+
+  const [total, rows, totalAll, publishedCount, pinnedCount, draftsCount, archivedCount] =
+    await Promise.all([
+      prisma.announcement.count({ where }),
+      prisma.announcement.findMany({
+        where,
+        include: ANNOUNCEMENT_INCLUDE,
+        orderBy: [{ pinned: 'desc' }, { publishDate: 'desc' }, { id: 'desc' }],
+        skip: (safePage - 1) * safePageSize,
+        take: safePageSize,
+      }),
+      prisma.announcement.count(),
+      prisma.announcement.count({ where: { status: 'Published' } }),
+      prisma.announcement.count({ where: { pinned: true } }),
+      prisma.announcement.count({ where: { status: 'Draft' } }),
+      prisma.announcement.count({ where: { status: 'Archived' } }),
+    ]);
+
+  return {
+    announcements: rows.map(formatAnnouncementRow),
+    counts: {
+      total: totalAll,
+      published: publishedCount,
+      pinned: pinnedCount,
+      drafts: draftsCount,
+      archived: archivedCount,
+    },
+    pagination: {
+      page: safePage,
+      pageSize: safePageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safePageSize)),
+    },
+    persistence: 'API / Database',
+  };
+}
+
+async function getAdminAnnouncementById(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'Invalid announcement ID.');
+  }
+  const row = await prisma.announcement.findUnique({
+    where: { id: numericId },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+  if (!row) {
+    throw createHttpError(404, 'Announcement not found.');
+  }
+  return { announcement: formatAnnouncementRow(row) };
+}
+
+async function createAdminAnnouncement(payload = {}, actorUserId) {
+  if (!actorUserId) {
+    throw createHttpError(401, 'Authentication required.');
+  }
+
+  // Explicit field whitelist — never trust client-supplied createdById/updatedById/id
+  const title = payload.title === undefined ? '' : normalizeRequiredString(payload.title, 'Title');
+  const rawContent = payload.content !== undefined ? payload.content : payload.detail;
+  const content = rawContent === undefined ? '' : normalizeRequiredString(rawContent, 'Message');
+  const category =
+    payload.category === undefined ? 'General' : normalizeRequiredString(payload.category, 'Category');
+  const audience =
+    payload.audience === undefined
+      ? 'All'
+      : normalizeRequiredString(payload.audience, 'Audience') || 'All';
+  const priority =
+    payload.priority === undefined ? 'Normal' : normalizeRequiredString(payload.priority, 'Priority');
+  const status =
+    payload.status === undefined ? 'Draft' : normalizeRequiredString(payload.status, 'Status');
+  const pinned = Boolean(payload.pinned);
+  const publishDate = parseValidDate(payload.publishDate, 'Publish date') || parseValidDate(new Date().toISOString().slice(0, 10), 'Publish date');
+  const expiryDate = parseValidDate(payload.expiryDate, 'Expiry date');
+
+  if (title.length < 3 || title.length > 160) {
+    throw createHttpError(400, 'Title must be between 3 and 160 characters.');
+  }
+  if (content.length < 10 || content.length > 5000) {
+    throw createHttpError(400, 'Message must be between 10 and 5000 characters.');
+  }
+  if (audience.length > 100) {
+    throw createHttpError(400, 'Audience must not exceed 100 characters.');
+  }
+  if (!VALID_ANNOUNCEMENT_CATEGORIES.has(category)) {
+    throw createHttpError(400, 'Invalid announcement category.');
+  }
+  if (!VALID_ANNOUNCEMENT_PRIORITIES.has(priority)) {
+    throw createHttpError(400, 'Invalid announcement priority.');
+  }
+  if (!VALID_ANNOUNCEMENT_STATUSES.has(status)) {
+    throw createHttpError(400, 'Invalid announcement status.');
+  }
+  if (expiryDate && toUtcDateKey(expiryDate) < toUtcDateKey(publishDate)) {
+    throw createHttpError(400, 'Expiry date cannot be earlier than publish date.');
+  }
+  await validateAnnouncementAudience(audience);
+
+  const created = await prisma.announcement.create({
+    data: {
+      title,
+      content,
+      category,
+      audience,
+      priority,
+      status,
+      pinned,
+      publishDate,
+      expiryDate,
+      createdById: Number(actorUserId),
+      updatedById: Number(actorUserId),
+    },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+
+  return { announcement: formatAnnouncementRow(created) };
+}
+
+async function updateAdminAnnouncement(id, payload = {}, actorUserId) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'Invalid announcement ID.');
+  }
+  if (!actorUserId) {
+    throw createHttpError(401, 'Authentication required.');
+  }
+
+  const existing = await prisma.announcement.findUnique({
+    where: { id: numericId },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+  if (!existing) {
+    throw createHttpError(404, 'Announcement not found.');
+  }
+
+  const nextTitle =
+    payload.title !== undefined
+      ? normalizeRequiredString(payload.title, 'Title')
+      : existing.title;
+  const nextContent =
+    payload.content !== undefined || payload.detail !== undefined
+      ? normalizeRequiredString(payload.content !== undefined ? payload.content : payload.detail, 'Message')
+      : existing.content;
+  const nextCategory =
+    payload.category !== undefined
+      ? normalizeRequiredString(payload.category, 'Category')
+      : existing.category;
+  const nextAudience =
+    payload.audience !== undefined
+      ? normalizeRequiredString(payload.audience, 'Audience') || 'All'
+      : existing.audience;
+  const nextPriority =
+    payload.priority !== undefined
+      ? normalizeRequiredString(payload.priority, 'Priority')
+      : existing.priority;
+  const nextStatus =
+    payload.status !== undefined
+      ? normalizeRequiredString(payload.status, 'Status')
+      : existing.status;
+  const nextPinned = payload.pinned !== undefined ? Boolean(payload.pinned) : existing.pinned;
+  const nextPublishDate =
+    payload.publishDate !== undefined
+      ? parseValidDate(payload.publishDate, 'Publish date') || existing.publishDate
+      : existing.publishDate;
+  const nextExpiryDate =
+    payload.expiryDate !== undefined
+      ? payload.expiryDate === '' || payload.expiryDate === null
+        ? null
+        : parseValidDate(payload.expiryDate, 'Expiry date')
+      : existing.expiryDate;
+
+  if (nextTitle.length < 3 || nextTitle.length > 160) {
+    throw createHttpError(400, 'Title must be between 3 and 160 characters.');
+  }
+  if (nextContent.length < 10 || nextContent.length > 5000) {
+    throw createHttpError(400, 'Message must be between 10 and 5000 characters.');
+  }
+  if (nextAudience.length > 100) {
+    throw createHttpError(400, 'Audience must not exceed 100 characters.');
+  }
+  if (!VALID_ANNOUNCEMENT_CATEGORIES.has(nextCategory)) {
+    throw createHttpError(400, 'Invalid announcement category.');
+  }
+  if (!VALID_ANNOUNCEMENT_PRIORITIES.has(nextPriority)) {
+    throw createHttpError(400, 'Invalid announcement priority.');
+  }
+  if (!VALID_ANNOUNCEMENT_STATUSES.has(nextStatus)) {
+    throw createHttpError(400, 'Invalid announcement status.');
+  }
+  validateAnnouncementTransition(existing.status, nextStatus);
+  if (nextExpiryDate && toUtcDateKey(nextExpiryDate) < toUtcDateKey(nextPublishDate)) {
+    throw createHttpError(400, 'Expiry date cannot be earlier than publish date.');
+  }
+  if (payload.audience !== undefined) {
+    await validateAnnouncementAudience(nextAudience);
+  }
+
+  const updated = await prisma.announcement.update({
+    where: { id: numericId },
+    data: {
+      title: nextTitle,
+      content: nextContent,
+      category: nextCategory,
+      audience: nextAudience,
+      priority: nextPriority,
+      status: nextStatus,
+      pinned: nextPinned,
+      publishDate: nextPublishDate,
+      expiryDate: nextExpiryDate,
+      updatedById: Number(actorUserId),
+    },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+
+  return {
+    before: formatAnnouncementRow(existing),
+    announcement: formatAnnouncementRow(updated),
+  };
+}
+
+async function publishAdminAnnouncement(id, actorUserId) {
+  return updateAdminAnnouncement(id, { status: 'Published' }, actorUserId);
+}
+
+async function archiveAdminAnnouncement(id, actorUserId) {
+  return updateAdminAnnouncement(id, { status: 'Archived' }, actorUserId);
+}
+
+async function togglePinAdminAnnouncement(id, actorUserId, pinnedOverride = undefined) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'Invalid announcement ID.');
+  }
+  if (!actorUserId) {
+    throw createHttpError(401, 'Authentication required.');
+  }
+  const existing = await prisma.announcement.findUnique({
+    where: { id: numericId },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+  if (!existing) {
+    throw createHttpError(404, 'Announcement not found.');
+  }
+  const nextPinned =
+    pinnedOverride !== undefined ? Boolean(pinnedOverride) : !existing.pinned;
+  const updated = await prisma.announcement.update({
+    where: { id: numericId },
+    data: {
+      pinned: nextPinned,
+      updatedById: Number(actorUserId),
+    },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+  return {
+    before: formatAnnouncementRow(existing),
+    announcement: formatAnnouncementRow(updated),
+  };
+}
+
+async function deleteAdminAnnouncement(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'Invalid announcement ID.');
+  }
+  const existing = await prisma.announcement.findUnique({
+    where: { id: numericId },
+    include: ANNOUNCEMENT_INCLUDE,
+  });
+  if (!existing) {
+    throw createHttpError(404, 'Announcement not found.');
+  }
+  if (existing.status !== 'Draft') {
+    throw createHttpError(
+      409,
+      'Only Draft announcements can be deleted. Archive published announcements to preserve history.'
+    );
+  }
+  await prisma.announcement.delete({ where: { id: numericId } });
+  return { deleted: true, id: numericId, before: formatAnnouncementRow(existing) };
+}
+
 module.exports = {
   getAllProjects,
   updateMilestoneStatus,
   getCompanyFinanceSummary,
   getAttendanceViewLogs,
   listAdminAuditLogs,
+  exportAdminAuditLogsCsv,
+  escapeCsvCell,
   getAdminAuditLogById,
+  listAdminAnnouncements,
+  getAdminAnnouncementById,
+  createAdminAnnouncement,
+  updateAdminAnnouncement,
+  publishAdminAnnouncement,
+  archiveAdminAnnouncement,
+  togglePinAdminAnnouncement,
+  deleteAdminAnnouncement,
   getDashboardSummary,
   listEmployees,
   getEmployeeById,
@@ -3211,6 +4096,7 @@ module.exports = {
   getEmployeeAttendanceHistory,
   listAdminLeaves,
   reviewAdminLeave,
+  updateAdminLeaveDetails,
   getAdminLeaveBalances,
   getAdminPayrollSummary,
   listAdminPayments,
