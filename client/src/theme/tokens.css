@@ -1,54 +1,66 @@
 /*
  * Single Source of Truth for Theme Colors & Design Tokens.
+ * Palette: Black / White / Grey base + Pastel status/profile colors + Electric Cobalt pop accent.
  * Change any color here (for example --red or --brand) and it updates across the entire app.
  */
 :root {
-  /* Core Surfaces & Text */
-  --bg: #f5f7fb;
+  /* Core Surfaces & Text (Black, White, Grey) */
+  --bg: #f6f6f7;
   --panel: #ffffff;
-  --ink: #172033;
-  --muted: #748097;
-  --line: #e8ecf3;
-  --lane-bg: #edf0f6;
+  --ink: #111315;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --lane-bg: #ededf0;
   --white: #ffffff;
 
-  /* Brand & Accent */
-  --brand: #5b5bd6;
-  --brand-hover: #4948bd;
-  --brand-2: #7775ee;
-  --brand-soft: #eeeeff;
-  --brand-border: #9290f4;
-  --brand-shadow: rgba(91, 91, 214, 0.16);
+  /* 3rd Pop Accent Color (Electric Cobalt Blue) */
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-2: #3b82f6;
+  --brand-soft: #eff6ff;
+  --brand-border: #93c5fd;
+  --brand-shadow: rgba(37, 99, 235, 0.2);
 
-  /* Semantic Status Colors */
-  --green: #159b72;
-  --green-ink: #16845f;
-  --green-soft: #e6f7f0;
+  /* Pastel Colors for Status Pills & Highlights */
+  --green: #16a34a;
+  --green-ink: #166534;
+  --green-soft: #dcfce7;
 
-  --orange: #d88a28;
-  --orange-ink: #a76a17;
-  --orange-soft: #fff3e2;
+  --orange: #d97706;
+  --orange-ink: #92400e;
+  --orange-soft: #fef3c7;
 
-  --red: #d85858;
-  --red-ink: #c34c4c;
-  --red-soft: #ffeded;
+  --red: #e11d48;
+  --red-ink: #9f1239;
+  --red-soft: #ffe4e6;
 
-  --neutral-pill-bg: #f0f1f6;
-  --neutral-pill-ink: #596176;
+  --blue-soft: #e0f2fe;
+  --blue-ink: #075985;
 
-  /* Sidebar Dark Theme */
-  --sidebar-bg: #171b2e;
-  --sidebar-text: #e9ecf7;
-  --sidebar-link: #aeb6cc;
-  --sidebar-muted: #7f88a4;
-  --sidebar-active: #2a2f49;
-  --sidebar-border: #30354d;
+  --neutral-pill-bg: #f3f4f6;
+  --neutral-pill-ink: #4b5563;
+
+  /* Pastel Colors for Profile Avatars */
+  --avatar-bg: #ede9fe;
+  --avatar-ink: #5b21b6;
+  --avatar-peach-bg: #ffedd5;
+  --avatar-peach-ink: #9a3412;
+  --avatar-mint-bg: #d1fae5;
+  --avatar-mint-ink: #065f46;
+
+  /* Sidebar & Dark Sections (Matte Black & Charcoal Grey) */
+  --sidebar-bg: #111315;
+  --sidebar-text: #f9fafb;
+  --sidebar-link: #a1a7b3;
+  --sidebar-muted: #6b7280;
+  --sidebar-active: #202328;
+  --sidebar-border: #2a2e35;
 
   /* Overlays & Shadows */
-  --backdrop: rgba(17, 24, 44, 0.5);
-  --shadow: 0 8px 28px rgba(26, 38, 68, 0.06);
-  --shadow-lg: 0 20px 60px rgba(16, 24, 44, 0.24);
-  --toast-bg: #202641;
+  --backdrop: rgba(17, 19, 21, 0.55);
+  --shadow: 0 8px 24px rgba(17, 19, 21, 0.05);
+  --shadow-lg: 0 20px 55px rgba(17, 19, 21, 0.22);
+  --toast-bg: #111315;
 
   /* Radii & Typography */
   --radius-sm: 8px;
