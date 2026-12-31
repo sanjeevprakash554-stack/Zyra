@@ -38,9 +38,11 @@ export default function AttendancePage() {
               <small>Current local time</small>
             </div>
           </div>
-          <button className="btn" onClick={toggleAttendance} disabled={checkedOutToday}>
-            {checkedIn ? 'Check out' : checkedOutToday ? 'Checked out' : 'Check in'}
-          </button>
+          {!checkedOutToday && (
+            <button className="btn" onClick={toggleAttendance}>
+              {checkedIn ? 'Check out' : 'Check in'}
+            </button>
+          )}
         </div>
 
         <p className="muted" style={{ marginBottom: 0 }}>
