@@ -1,15 +1,23 @@
+import { useState } from 'react';
 import { MILESTONE_LABELS } from '../../../seed/admin.seed';
 import { formatINR } from '../../../utils/payroll';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import Modal from '../../../components/ui/Modal';
 import ProgressBar from '../../../components/ui/ProgressBar';
 import DataTable from '../../../components/ui/DataTable';
+import Pill from '../../../components/ui/Pill';
+import { useAdminStore } from '../services/adminStore';
 
 export default function ProjectFinanceModal({ projectId, onClose }) {
-  const { projects, tasks, updateProjectMilestone } = useWorkspace();
-  const project = projects.find((p) => p.id === projectId);
+  const { projects, tasks, updateProjectMilestone: workspaceUpdateMilestone } = useWorkspace();
+  const store = useAdminStoreOptional();
+  const [uploadError, setUploadError] = useState('');
 
+  const project = projects.find((p) => p.id === projectId);
   if (!project) return null;
+
+  const attachedDoc = store?.projectDocs?.[project.id] || null;
+  const handleMilestoneChange = store?.updateProjectMilestone || workspaceUpdateMilestone;
 
   const sumBy = (fn) => project.m.filter(fn).reduce((a, m) => a + m.amount, 0);
   const total = sumBy(() => true);
@@ -24,6 +32,28 @@ export default function ProjectFinanceModal({ projectId, onClose }) {
     { label: 'Still to receive', val: total - received, color: 'var(--orange)' },
     { label: 'Late (part of still to receive)', val: overdue, color: 'var(--red)' },
   ];
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('File must be smaller than 10 MB.');
+      return;
+    }
+    setUploadError('');
+    const sizeLabel =
+      file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+
+    if (store?.attachProjectDocument) {
+      store.attachProjectDocument(project.id, {
+        name: file.name,
+        sizeLabel,
+        attachedAt: new Date().toLocaleString('en-IN'),
+      });
+    }
+  }
 
   return (
     <Modal title={project.n} wide onClose={onClose}>
@@ -59,7 +89,7 @@ export default function ProjectFinanceModal({ projectId, onClose }) {
               <select
                 aria-label={`Status of ${m.title}`}
                 value={m.status}
-                onChange={(e) => updateProjectMilestone(project.id, m.id, e.target.value)}
+                onChange={(e) => handleMilestoneChange(project.id, m.id, e.target.value)}
               >
                 {Object.entries(MILESTONE_LABELS).map(([val, text]) => (
                   <option key={val} value={val}>
@@ -72,9 +102,31 @@ export default function ProjectFinanceModal({ projectId, onClose }) {
         ))}
       </DataTable>
 
-      <p className="muted" style={{ marginTop: 14 }}>
-        Attach {project.doc.toLowerCase()}: <input type="file" />
-      </p>
+      <div style={{ marginTop: 14 }}>
+        <label className="muted" htmlFor={`projDoc-${project.id}`} style={{ display: 'block', marginBottom: 6 }}>
+          Attach {project.doc.toLowerCase()} (max 10 MB):
+        </label>
+        <input
+          id={`projDoc-${project.id}`}
+          type="file"
+          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+          onChange={handleFileChange}
+        />
+        {uploadError && (
+          <p className="error-text" style={{ marginTop: 6 }}>
+            {uploadError}
+          </p>
+        )}
+        {attachedDoc && (
+          <p style={{ marginTop: 8, fontSize: 12 }}>
+            <Pill tone="orange">Session only</Pill>{' '}
+            <b>{attachedDoc.name}</b> ({attachedDoc.sizeLabel}) ·{' '}
+            <span className="muted">
+              {attachedDoc.attachedAt} — metadata stored in session only (not uploaded to server)
+            </span>
+          </p>
+        )}
+      </div>
 
       <h3>Tasks</h3>
       {linkedTasks.length ? (
@@ -94,4 +146,12 @@ export default function ProjectFinanceModal({ projectId, onClose }) {
       </div>
     </Modal>
   );
+}
+
+function useAdminStoreOptional() {
+  try {
+    return useAdminStore();
+  } catch {
+    return null;
+  }
 }

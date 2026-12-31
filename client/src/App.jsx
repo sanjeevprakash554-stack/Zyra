@@ -6,6 +6,7 @@ import AppLayout from './layouts/AppLayout';
 import LandingPage from './portals/shared/LandingPage';
 import SignupPage from './portals/shared/SignupPage';
 import LoginPage from './portals/shared/LoginPage';
+import ResetPasswordPage from './portals/shared/ResetPasswordPage';
 import InviteRegisterPage from './portals/shared/InviteRegisterPage';
 import { sharedEndNavItems, sharedNavItems, sharedRoutes } from './portals/shared/shared.routes';
 import { userNavItems, userRoutes } from './portals/user/user.routes';
@@ -38,6 +39,7 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/invite" element={<InviteRegisterPage />} />
 
               <Route path="/app" element={<ProtectedShell />}>

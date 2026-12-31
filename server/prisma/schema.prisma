@@ -76,31 +76,53 @@ model User {
   paidLeaves               Int              @default(0)
   holidays                 Int              @default(0)
   halfDays                 Int              @default(0)
+  departmentId             Int?
+  departmentRef            Department?      @relation("UserDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  designationId            Int?
+  designationRef           Designation?     @relation("UserDesignation", fields: [designationId], references: [id], onDelete: SetNull)
+  customRoleId             Int?
+  customRole               RoleDefinition?  @relation("UserCustomRole", fields: [customRoleId], references: [id], onDelete: SetNull)
+  lastLoginAt              DateTime?
   createdAt                DateTime         @default(now())
   updatedAt                DateTime         @updatedAt
 
-  attendanceLogs AttendanceLog[]
-  assignedTasks  Task[]
-  leaveRequests  LeaveRequest[]
-  payments       Payment[]
-  sentInvites    Invitation[]        @relation("InvitedBy")
-  viewedLogs     AttendanceViewLog[] @relation("Viewer")
-  targetLogs     AttendanceViewLog[] @relation("TargetUser")
+  attendanceLogs      AttendanceLog[]
+  assignedTasks       Task[]
+  leaveRequests       LeaveRequest[]
+  payments            Payment[]
+  sentInvites         Invitation[]         @relation("InvitedBy")
+  viewedLogs          AttendanceViewLog[]  @relation("Viewer")
+  targetLogs          AttendanceViewLog[]  @relation("TargetUser")
+  headedDepartments   Department[]         @relation("DepartmentHead")
+  passwordResetTokens PasswordResetToken[]
+  sessions            UserSession[]
+  auditLogs           AuditLog[]           @relation("AuditActor")
+
+  @@index([departmentId])
+  @@index([designationId])
+  @@index([customRoleId])
 }
 
 model Invitation {
-  id            Int              @id @default(autoincrement())
-  email         String
-  access        Role             @default(user)
-  monthlySalary Float            @default(0)
-  token         String           @unique
-  status        InvitationStatus @default(Pending)
-  jobTitle      String?
-  department    String?
-  invitedById   Int?
-  invitedBy     User?            @relation("InvitedBy", fields: [invitedById], references: [id])
-  expiresAt     DateTime
-  createdAt     DateTime         @default(now())
+  id             Int              @id @default(autoincrement())
+  email          String
+  access         Role             @default(user)
+  monthlySalary  Float            @default(0)
+  token          String           @unique
+  status         InvitationStatus @default(Pending)
+  jobTitle       String?
+  department     String?
+  departmentId   Int?
+  departmentRef  Department?      @relation("InvitationDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  designationId  Int?
+  designationRef Designation?     @relation("InvitationDesignation", fields: [designationId], references: [id], onDelete: SetNull)
+  invitedById    Int?
+  invitedBy      User?            @relation("InvitedBy", fields: [invitedById], references: [id])
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+
+  @@index([departmentId])
+  @@index([designationId])
 }
 
 model AttendanceLog {
@@ -191,4 +213,143 @@ model CalendarEvent {
   year      Int
   category  String   @default("meeting")
   createdAt DateTime @default(now())
+}
+
+// ============================================================================
+// Phase 6 — Additive Admin Infrastructure, Persistent RBAC, Sessions & Audit
+// Legacy User.department, User.jobTitle, and User.role are intentionally kept.
+// ============================================================================
+
+model Department {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  name        String   @unique
+  description String   @default("")
+  headId      Int?
+  head        User?    @relation("DepartmentHead", fields: [headId], references: [id], onDelete: SetNull)
+  budget      Float    @default(0)
+  status      String   @default("Active") // Active | Inactive
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users        User[]        @relation("UserDepartment")
+  designations Designation[]
+  invitations  Invitation[]  @relation("InvitationDepartment")
+
+  @@index([status])
+  @@index([headId])
+}
+
+model Designation {
+  id           Int        @id @default(autoincrement())
+  code         String     @unique
+  name         String
+  description  String     @default("")
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  level        String     @default("Mid")
+  minSalary    Float      @default(0)
+  maxSalary    Float      @default(0)
+  status       String     @default("Active") // Active | Inactive
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  users       User[]       @relation("UserDesignation")
+  invitations Invitation[] @relation("InvitationDesignation")
+
+  @@unique([departmentId, name])
+  @@index([departmentId, status])
+}
+
+model RoleDefinition {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  name        String   @unique
+  systemRole  Role     @default(user)
+  description String   @default("")
+  isSystem    Boolean  @default(false)
+  status      String   @default("Active") // Active | Inactive
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       User[]           @relation("UserCustomRole")
+
+  @@index([systemRole, status])
+}
+
+model Permission {
+  id              Int              @id @default(autoincrement())
+  module          String
+  action          String
+  key             String           @unique
+  description     String           @default("")
+  rolePermissions RolePermission[]
+
+  @@index([module])
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         RoleDefinition @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission     @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // SHA-256 hex digest of CSPRNG 32-byte token
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model UserSession {
+  id        Int       @id @default(autoincrement())
+  sessionId String    @unique // Matches JWT `sid` claim
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  revokedBy Int?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorId     Int?
+  actor       User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorName   String
+  actorEmail  String?
+  actorRole   String
+  module      String
+  action      String
+  target      String
+  entityType  String?
+  description String   @default("")
+  recordId    String?
+  status      String   @default("success") // success | failure
+  beforeState Json?
+  afterState  Json?
+  ipAddress   String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([module, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
 }
