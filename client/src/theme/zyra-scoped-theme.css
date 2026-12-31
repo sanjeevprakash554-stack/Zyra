@@ -1,0 +1,1365 @@
+/*
+ * Scoped Theme for Assigned Modules ONLY:
+ *   1. Company Registration (SignupPage)
+ *   2. Registration Questionnaire (QuestionnairePage)
+ *   3. Login (LoginPage)
+ *   4. User Dashboard (User Portal views via AppLayout)
+ *
+ * Intentionally scoped under `.zyra-lavender-theme` so HR Portal,
+ * Admin/MD Portal, tokens.css, and global.css remain completely untouched.
+ */
+
+.zyra-lavender-theme {
+  /* Core Surfaces & Text */
+  --bg: #f5f5f5;
+  --panel: #ffffff;
+  --ink: #171717;
+  --text-secondary: #404040;
+  --muted: #a3a3a3;
+  --line: #e5e5e5;
+  --lane-bg: #f5f5f5;
+  --white: #ffffff;
+
+  /* Accent: Soft Lavender */
+  --brand: #a78bfa;
+  --brand-hover: #906ef7;
+  --brand-2: #c4b5fd;
+  --brand-soft: #f3efff;
+  --brand-border: #c4b5fd;
+  --brand-ink: #171717;
+  --brand-deep: #5b21b6;
+  --brand-shadow: rgba(167, 139, 250, 0.28);
+
+  /* Soft Pastel Status & Highlight Colors */
+  --green: #16a34a;
+  --green-ink: #166534;
+  --green-soft: #dcfce7;
+
+  --orange: #ca8a04;
+  --orange-ink: #854d0e;
+  --orange-soft: #fef9c3;
+
+  --red: #dc2626;
+  --red-ink: #991b1b;
+  --red-soft: #fee2e2;
+
+  --blue-soft: #dbeafe;
+  --blue-ink: #1e40af;
+
+  --purple-soft: #ede9fe;
+  --purple-ink: #5b21b6;
+
+  --pink-soft: #fce7f3;
+  --pink-ink: #9d174d;
+
+  --neutral-pill-bg: #f5f5f5;
+  --neutral-pill-ink: #404040;
+
+  /* Pastel Profile Avatars */
+  --avatar-bg: #ede9fe;
+  --avatar-ink: #5b21b6;
+  --avatar-peach-bg: #fce7f3;
+  --avatar-peach-ink: #9d174d;
+  --avatar-mint-bg: #dcfce7;
+  --avatar-mint-ink: #166534;
+
+  /* Sidebar (Matte Black + Neutral Charcoal) */
+  --sidebar-bg: #171717;
+  --sidebar-text: #ffffff;
+  --sidebar-link: #a3a3a3;
+  --sidebar-muted: #737373;
+  --sidebar-active: #262626;
+  --sidebar-border: #2e2e2e;
+
+  /* Overlays & Shadows */
+  --backdrop: rgba(23, 23, 23, 0.45);
+  --shadow: 0 1px 3px rgba(23, 23, 23, 0.04), 0 6px 18px rgba(23, 23, 23, 0.04);
+  --shadow-lg: 0 18px 48px rgba(23, 23, 23, 0.12);
+  --toast-bg: #171717;
+
+  /* Consistent Spacing / Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* Headings & Readable Secondary Copy */
+.zyra-lavender-theme h1,
+.zyra-lavender-theme h2,
+.zyra-lavender-theme h3,
+.zyra-lavender-theme b,
+.zyra-lavender-theme strong {
+  color: var(--ink);
+}
+
+.zyra-lavender-theme .welcome .muted,
+.zyra-lavender-theme .auth-card > .muted,
+.zyra-lavender-theme .auth-card form > .muted,
+.zyra-lavender-theme .card p.muted {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .footer-note,
+.zyra-lavender-theme .stat-note,
+.zyra-lavender-theme .activity-main small {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .muted {
+  color: var(--muted);
+}
+
+/* Brand Mark */
+.zyra-lavender-theme .logo {
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+  color: var(--brand-ink);
+}
+
+/* Focus Ring */
+.zyra-lavender-theme :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Buttons (high-contrast #171717 text on Soft Lavender #A78BFA) */
+.zyra-lavender-theme .btn {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border: 1px solid transparent;
+  box-shadow: 0 3px 10px var(--brand-shadow);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease,
+    box-shadow 0.18s ease;
+}
+
+.zyra-lavender-theme .btn:hover:not(:disabled) {
+  background: var(--brand-hover);
+  box-shadow: 0 5px 14px var(--brand-shadow);
+  transform: translateY(-1px);
+}
+
+.zyra-lavender-theme .btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.zyra-lavender-theme .btn.secondary {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.zyra-lavender-theme .btn.secondary:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: #d4d4d4;
+  transform: none;
+}
+
+.zyra-lavender-theme .btn.soft {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  border: 1px solid var(--brand-border);
+  box-shadow: none;
+}
+
+.zyra-lavender-theme .btn.soft:hover:not(:disabled) {
+  background: var(--purple-soft);
+  transform: none;
+}
+
+.zyra-lavender-theme .btn.danger {
+  background: var(--red-soft);
+  color: var(--red-ink);
+  border: 1px solid #fecaca;
+  box-shadow: none;
+}
+
+.zyra-lavender-theme .btn.danger:hover:not(:disabled) {
+  background: #fecaca;
+  transform: none;
+}
+
+.zyra-lavender-theme .link-btn {
+  color: var(--brand-deep);
+  transition: color 0.15s ease;
+}
+
+.zyra-lavender-theme .link-btn:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* Sidebar & Navigation */
+.zyra-lavender-theme .sidebar {
+  border-right: 1px solid var(--sidebar-border);
+}
+
+.zyra-lavender-theme .sidebar .brand,
+.zyra-lavender-theme .sidebar .brand span:not(.logo) {
+  color: var(--white);
+}
+
+.zyra-lavender-theme .nav-btn {
+  border-left: 3px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.zyra-lavender-theme .nav-btn:hover {
+  background: var(--sidebar-active);
+  color: var(--white);
+}
+
+.zyra-lavender-theme .nav-btn.active {
+  background: var(--sidebar-active);
+  color: var(--white);
+  border-left-color: var(--brand);
+}
+
+.zyra-lavender-theme .nav-btn.active svg {
+  color: var(--brand);
+}
+
+.zyra-lavender-theme .topbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .topbar .topright .muted {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .mobile-bottom-nav {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .mobile-bottom-btn {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .mobile-bottom-btn.active {
+  color: var(--brand-deep);
+  background: var(--brand-soft);
+}
+
+/* Cards & Auth Cards */
+.zyra-lavender-theme .card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zyra-lavender-theme .card-button:hover {
+  border-color: var(--brand);
+  box-shadow: 0 6px 20px var(--brand-shadow);
+}
+
+.zyra-lavender-theme .auth-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.zyra-lavender-theme .auth-step-pill {
+  background: var(--purple-soft);
+  color: var(--purple-ink);
+}
+
+.zyra-lavender-theme .stat-top {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .stat-icon {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
+/* Tabs */
+.zyra-lavender-theme .tabs {
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .tab-btn {
+  background: var(--panel);
+  color: var(--text-secondary);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.zyra-lavender-theme .tab-btn:hover {
+  background: var(--bg);
+  color: var(--ink);
+  border-color: #d4d4d4;
+}
+
+.zyra-lavender-theme .tab-btn.active {
+  background: var(--brand-soft);
+  color: var(--ink);
+  border-color: var(--brand);
+  box-shadow: inset 0 -2px 0 var(--brand);
+}
+
+/* Form Fields */
+.zyra-lavender-theme .field label {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .toolbar input,
+.zyra-lavender-theme .toolbar select,
+.zyra-lavender-theme .field input,
+.zyra-lavender-theme .field select,
+.zyra-lavender-theme .field textarea {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zyra-lavender-theme .toolbar input::placeholder,
+.zyra-lavender-theme .field input::placeholder,
+.zyra-lavender-theme .field textarea::placeholder {
+  color: var(--muted);
+}
+
+.zyra-lavender-theme .toolbar input:focus,
+.zyra-lavender-theme .toolbar select:focus,
+.zyra-lavender-theme .field input:focus,
+.zyra-lavender-theme .field select:focus,
+.zyra-lavender-theme .field textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-shadow);
+}
+
+.zyra-lavender-theme .error-text {
+  color: var(--red-ink);
+  background: var(--red-soft);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-block;
+}
+
+/* Tables */
+.zyra-lavender-theme .table th {
+  color: var(--text-secondary);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .table td {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.zyra-lavender-theme .table tbody tr:hover {
+  background: #fafafa;
+}
+
+/* Status & Highlight Pills (Pastels) */
+.zyra-lavender-theme .dot {
+  background: var(--brand);
+}
+
+.zyra-lavender-theme .dot.green {
+  background: #86efac;
+}
+
+.zyra-lavender-theme .dot.orange,
+.zyra-lavender-theme .dot.yellow {
+  background: #fde047;
+}
+
+.zyra-lavender-theme .dot.red {
+  background: #fca5a5;
+}
+
+.zyra-lavender-theme .pill.green {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+
+.zyra-lavender-theme .pill.orange,
+.zyra-lavender-theme .pill.yellow {
+  background: var(--orange-soft);
+  color: var(--orange-ink);
+}
+
+.zyra-lavender-theme .pill.red {
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+
+.zyra-lavender-theme .pill.blue {
+  background: var(--blue-soft);
+  color: var(--blue-ink);
+}
+
+.zyra-lavender-theme .pill.purple {
+  background: var(--purple-soft);
+  color: var(--purple-ink);
+}
+
+.zyra-lavender-theme .pill.pink {
+  background: var(--pink-soft);
+  color: var(--pink-ink);
+}
+
+/* Progress Bar, Kanban, Calendar & Modals */
+.zyra-lavender-theme .progress {
+  background: var(--line);
+}
+
+.zyra-lavender-theme .progress span {
+  background: linear-gradient(90deg, var(--brand), var(--brand-2));
+}
+
+.zyra-lavender-theme .task {
+  border: 1px solid var(--line);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zyra-lavender-theme .task:hover {
+  border-color: var(--brand-border);
+  box-shadow: 0 6px 16px rgba(23, 23, 23, 0.06);
+}
+
+.zyra-lavender-theme .task select {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
+.zyra-lavender-theme .day.today {
+  border: 2px solid var(--brand);
+  background: #fcfbff;
+}
+
+.zyra-lavender-theme .event {
+  background: var(--purple-soft);
+  color: var(--purple-ink);
+}
+
+.zyra-lavender-theme .event.green {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+
+.zyra-lavender-theme .event.orange,
+.zyra-lavender-theme .event.yellow {
+  background: var(--orange-soft);
+  color: var(--orange-ink);
+}
+
+.zyra-lavender-theme .event.pink {
+  background: var(--pink-soft);
+  color: var(--pink-ink);
+}
+
+.zyra-lavender-theme .modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.zyra-lavender-theme .checklist-item {
+  border-color: var(--line);
+  transition: border-color 0.15s ease;
+}
+
+.zyra-lavender-theme .checklist-item:hover {
+  border-color: var(--brand-border);
+}
+
+.zyra-lavender-theme .file-picker-btn:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* Public Landing Page Scoped Styles */
+.zyra-lavender-theme.landing {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.zyra-lavender-theme .landing-nav {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .landing-links {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .landing-links a {
+  transition: color 0.15s ease;
+}
+
+.zyra-lavender-theme .landing-links a:hover {
+  color: var(--brand-deep);
+}
+
+.zyra-lavender-theme .unique-hero-wrap {
+  background: radial-gradient(circle at top center, var(--brand-soft) 0%, var(--bg) 65%);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .hero-badge {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  border: 1px solid var(--brand-border);
+}
+
+.zyra-lavender-theme .unique-hero-sub,
+.zyra-lavender-theme .landing-section-head p.muted,
+.zyra-lavender-theme .unique-pillar-card p.muted,
+.zyra-lavender-theme .unique-step-card p.muted {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .unique-pillar-card:hover {
+  border-color: var(--brand-border);
+  box-shadow: 0 8px 24px var(--brand-shadow);
+}
+
+.zyra-lavender-theme .landing-section {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .unique-step-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  transition: border-color 0.15s ease;
+}
+
+.zyra-lavender-theme .unique-step-card:hover {
+  border-color: var(--brand-border);
+}
+
+.zyra-lavender-theme .unique-step-num {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  border: 1px solid var(--brand-border);
+}
+
+.zyra-lavender-theme .landing-footer {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .landing-footer-links {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .landing-footer-links a {
+  transition: color 0.15s ease;
+}
+
+.zyra-lavender-theme .landing-footer-links a:hover {
+  color: var(--brand-deep);
+}
+
+/* Unified 6-Step Registration Wizard */
+.zyra-lavender-theme.wizard-screen {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 28px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.zyra-lavender-theme .wizard-card {
+  width: min(1080px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-lg);
+}
+
+.zyra-lavender-theme .wizard-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.zyra-lavender-theme .wizard-progress-track {
+  height: 5px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.zyra-lavender-theme .wizard-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand), var(--brand-2));
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+
+.zyra-lavender-theme .wizard-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zyra-lavender-theme .wizard-step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.zyra-lavender-theme .wizard-step-btn:not(:disabled):hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.zyra-lavender-theme .wizard-step-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.zyra-lavender-theme .wizard-step-btn.active {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.zyra-lavender-theme .wizard-step-btn.done {
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .wizard-step-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+}
+
+.zyra-lavender-theme .wizard-step-btn.active .wizard-step-circle {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 2px 8px var(--brand-shadow);
+}
+
+.zyra-lavender-theme .wizard-step-btn.done .wizard-step-circle {
+  background: var(--purple-soft);
+  border-color: var(--brand-border);
+  color: var(--purple-ink);
+}
+
+.zyra-lavender-theme .wizard-section-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.zyra-lavender-theme .wizard-section-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zyra-lavender-theme .wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.zyra-lavender-theme .wizard-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.zyra-lavender-theme .wizard-review-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.zyra-lavender-theme .wizard-review-card h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.zyra-lavender-theme .wizard-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zyra-lavender-theme .wizard-complete-banner {
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.zyra-lavender-theme .wizard-complete-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .zyra-lavender-theme .wizard-card {
+    padding: 18px;
+  }
+
+  .zyra-lavender-theme .wizard-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zyra-lavender-theme .wizard-review-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Modern Card-Based Organization Questionnaire & Subtle Motion */
+@keyframes zyraFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zyraTabSwitch {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zyraSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes zyraSlideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.zyra-lavender-theme .q-slide-stage {
+  overflow-x: hidden;
+}
+
+.zyra-lavender-theme .q-slide-forward {
+  animation: zyraSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-slide-backward {
+  animation: zyraSlideInLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-step-error-banner {
+  background: var(--red-soft);
+  color: var(--red-ink);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 14px;
+}
+
+.zyra-lavender-theme .q-mini-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 640px) {
+  .zyra-lavender-theme .q-mini-stepper {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Single-Card Sliding Sub-Wizard (Step 2.1 Dept → 2.2 Team → 2.3 Designation) */
+@keyframes zyraExitLeft {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+
+@keyframes zyraEnterRight {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes zyraExitRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+@keyframes zyraEnterLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.zyra-lavender-theme .q-single-wrap {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.zyra-lavender-theme .q-sub-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.zyra-lavender-theme .q-sub-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.zyra-lavender-theme .q-sub-step.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.zyra-lavender-theme .q-sub-step.done {
+  background: var(--purple-soft);
+  border-color: var(--brand-border);
+  color: var(--purple-ink);
+}
+
+.zyra-lavender-theme .q-sub-arrow {
+  color: var(--muted);
+  font-size: 12px;
+  user-select: none;
+}
+
+.zyra-lavender-theme .q-single-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.zyra-lavender-theme .q-single-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 2px 8px rgba(23, 23, 23, 0.04), 0 14px 34px rgba(23, 23, 23, 0.05);
+}
+
+.zyra-lavender-theme .q-single-card.exit-left {
+  animation: zyraExitLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.zyra-lavender-theme .q-single-card.enter-right {
+  animation: zyraEnterRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-single-card.exit-right {
+  animation: zyraExitRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.zyra-lavender-theme .q-single-card.enter-left {
+  animation: zyraEnterLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-single-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.zyra-lavender-theme .q-single-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.zyra-lavender-theme .q-single-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-deep);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.zyra-lavender-theme .q-single-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 750;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.zyra-lavender-theme .q-single-subtitle {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.zyra-lavender-theme .q-single-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .zyra-lavender-theme .q-single-card {
+    padding: 18px;
+  }
+
+  .zyra-lavender-theme .q-single-title {
+    font-size: 19px;
+  }
+}
+
+.zyra-lavender-theme .q-tab-panel {
+  animation: zyraTabSwitch 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-structure-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.zyra-lavender-theme .q-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 6px rgba(23, 23, 23, 0.03), 0 8px 22px rgba(23, 23, 23, 0.04);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+  animation: zyraFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.zyra-lavender-theme .q-card:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.zyra-lavender-theme .q-card:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.zyra-lavender-theme .q-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-border);
+  box-shadow: 0 6px 14px rgba(23, 23, 23, 0.05), 0 14px 30px rgba(167, 139, 250, 0.14);
+}
+
+.zyra-lavender-theme .q-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.zyra-lavender-theme .q-card-head .btn {
+  flex-shrink: 0;
+}
+
+.zyra-lavender-theme .q-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.zyra-lavender-theme .q-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-deep);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.zyra-lavender-theme .q-card:hover .q-card-icon {
+  background: var(--purple-soft);
+  transform: scale(1.04);
+}
+
+.zyra-lavender-theme .q-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.zyra-lavender-theme .q-card-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zyra-lavender-theme .q-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    margin-bottom 0.22s ease;
+  margin-bottom: 0;
+}
+
+.zyra-lavender-theme .q-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  overflow: visible;
+  margin-bottom: 14px;
+}
+
+.zyra-lavender-theme .q-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px;
+}
+
+.zyra-lavender-theme .q-collapse.open .q-collapse-inner {
+  overflow: visible;
+}
+
+.zyra-lavender-theme .q-user-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.zyra-lavender-theme .q-user-form-grid .field {
+  margin-bottom: 0;
+}
+
+.zyra-lavender-theme .q-inline-form {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zyra-lavender-theme .q-inline-form input,
+.zyra-lavender-theme .q-inline-form select,
+.zyra-lavender-theme .q-edit-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zyra-lavender-theme .q-inline-form input:focus,
+.zyra-lavender-theme .q-inline-form select:focus,
+.zyra-lavender-theme .q-edit-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-shadow);
+}
+
+.zyra-lavender-theme .q-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.zyra-lavender-theme .q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zyra-lavender-theme .q-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  animation: zyraFadeUp 0.22s ease both;
+}
+
+.zyra-lavender-theme .q-list-item:hover {
+  background: #fafafa;
+  border-color: var(--brand-border);
+}
+
+.zyra-lavender-theme .q-list-item.editing {
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--bg);
+  border-color: var(--brand);
+}
+
+.zyra-lavender-theme .q-item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.zyra-lavender-theme .q-item-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.zyra-lavender-theme .q-item-meta {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zyra-lavender-theme .q-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.zyra-lavender-theme .q-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.zyra-lavender-theme .q-icon-btn:hover:not(:disabled) {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-deep);
+  transform: translateY(-1px);
+}
+
+.zyra-lavender-theme .q-icon-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.zyra-lavender-theme .q-icon-btn.danger:hover:not(:disabled) {
+  background: var(--red-soft);
+  border-color: #fecaca;
+  color: var(--red-ink);
+}
+
+.zyra-lavender-theme .q-icon-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.zyra-lavender-theme .q-empty-list {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+
+.zyra-lavender-theme .q-user-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (max-width: 900px) {
+  .zyra-lavender-theme .q-structure-grid,
+  .zyra-lavender-theme .q-user-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .zyra-lavender-theme .q-structure-grid,
+  .zyra-lavender-theme .q-user-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zyra-lavender-theme .q-card {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zyra-lavender-theme .q-card,
+  .zyra-lavender-theme .q-tab-panel,
+  .zyra-lavender-theme .q-slide-forward,
+  .zyra-lavender-theme .q-slide-backward,
+  .zyra-lavender-theme .q-single-card.exit-left,
+  .zyra-lavender-theme .q-single-card.enter-right,
+  .zyra-lavender-theme .q-single-card.exit-right,
+  .zyra-lavender-theme .q-single-card.enter-left,
+  .zyra-lavender-theme .q-list-item,
+  .zyra-lavender-theme .q-collapse,
+  .zyra-lavender-theme .btn,
+  .zyra-lavender-theme .q-icon-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

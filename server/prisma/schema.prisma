@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  hr
+  admin
+}
+
+enum EmploymentStatus {
+  onboarding
+  active
+  notice_period
+  exited
+}
+
+enum InvitationStatus {
+  Pending
+  Completed
+  Expired
+}
+
+enum TaskStatus {
+  ToDo
+  InProgress
+  Review
+  Completed
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum PaymentType {
+  Salary
+  Reimbursement
+  Bonus
+  Other
+}
+
+enum PaymentStatus {
+  Pending
+  Paid
+}
+
+enum MilestoneStatus {
+  NotDue
+  Invoiced
+  Paid
+  Overdue
+}
+
+model Department {
+  id               Int      @id @default(autoincrement())
+  name             String
+  organizationName String   @default("Zyra")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  teams            Team[]
+  users            User[]
+
+  @@unique([organizationName, name])
+}
+
+model Team {
+  id               Int        @id @default(autoincrement())
+  name             String
+  organizationName String     @default("Zyra")
+  departmentId     Int
+  department       Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  users            User[]
+
+  @@unique([departmentId, name])
+}
+
+model Designation {
+  id               Int      @id @default(autoincrement())
+  name             String
+  organizationName String   @default("Zyra")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  users            User[]
+
+  @@unique([organizationName, name])
+}
+
+model User {
+  id                       Int              @id @default(autoincrement())
+  employeeCode             String?          @unique
+  fullName                 String
+  organizationName         String           @default("Zyra")
+  email                    String           @unique
+  passwordHash             String
+  role                     Role             @default(user)
+  department               String           @default("General")
+  jobTitle                 String           @default("Employee")
+  departmentId             Int?
+  departmentRef            Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamId                   Int?
+  teamRef                  Team?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  designationId            Int?
+  designationRef           Designation?     @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  phone                    String           @default("")
+  address                  String           @default("")
+  emergencyContact         String           @default("")
+  bankName                 String           @default("")
+  bankAccountNumber        String           @default("")
+  ifscCode                 String           @default("")
+  panNumber                String           @default("")
+  monthlySalary            Float            @default(0)
+  pfDeduction              Float            @default(0)
+  taxDeduction             Float            @default(0)
+  otherDeduction           Float            @default(0)
+  joiningDate              DateTime         @default(now())
+  leavingDate              DateTime?
+  resignationRequestedDate DateTime?
+  exitReason               String?
+  exitClearanceDone        Boolean          @default(false)
+  fnfSettled               Boolean          @default(false)
+  fnfAmount                Float?
+  policiesAcceptedAt       DateTime?
+  employmentStatus         EmploymentStatus @default(active)
+  presentDays              Int              @default(0)
+  paidLeaves               Int              @default(0)
+  holidays                 Int              @default(0)
+  halfDays                 Int              @default(0)
+  paidLeaveQuota           Int              @default(12)
+  casualLeaveQuota         Int              @default(6)
+  sickLeaveQuota           Int              @default(6)
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+
+  attendanceLogs      AttendanceLog[]
+  assignedTasks       Task[]
+  leaveRequests       LeaveRequest[]
+  payments            Payment[]
+  sentInvites         Invitation[]        @relation("InvitedBy")
+  viewedLogs          AttendanceViewLog[] @relation("Viewer")
+  targetLogs          AttendanceViewLog[] @relation("TargetUser")
+  documents           EmployeeDocument[]
+  onboardingTasks     OnboardingTask[]
+  payslips            Payslip[]
+  helpdeskTickets     HelpdeskTicket[]
+  goals               Goal[]
+  performanceReviews  PerformanceReview[]
+  compensationChanges CompensationChange[]
+}
+
+model Invitation {
+  id            Int              @id @default(autoincrement())
+  email         String
+  access        Role             @default(user)
+  monthlySalary Float            @default(0)
+  token         String           @unique
+  status        InvitationStatus @default(Pending)
+  jobTitle      String?
+  department    String?
+  invitedById   Int?
+  invitedBy     User?            @relation("InvitedBy", fields: [invitedById], references: [id])
+  expiresAt     DateTime
+  createdAt     DateTime         @default(now())
+}
+
+model EmployeeDocument {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  docType    String   @default("ID Proof")
+  fileName   String   @default("")
+  fileUrl    String   @default("")
+  verified   Boolean  @default(false)
+  uploadedAt DateTime @default(now())
+}
+
+model OnboardingTask {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  category    String    @default("Documents")
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model AttendanceLog {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate   DateTime  @db.Date
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     String    @default("Present")
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, workDate])
+}
+
+model Project {
+  id           Int                @id @default(autoincrement())
+  name         String
+  documentType String             @default("Service agreement")
+  documentUrl  String?
+  createdAt    DateTime           @default(now())
+  tasks        Task[]
+  milestones   ProjectMilestone[]
+}
+
+model ProjectMilestone {
+  id        Int             @id @default(autoincrement())
+  projectId Int
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  amount    Float
+  status    MilestoneStatus @default(NotDue)
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String     @default("")
+  assigneeId  Int?
+  assignee    User?      @relation(fields: [assigneeId], references: [id])
+  projectId   Int?
+  project     Project?   @relation(fields: [projectId], references: [id])
+  dueDate     String     @default("Not set")
+  status      TaskStatus @default(ToDo)
+  tag         String     @default("General")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model LeaveRequest {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leaveType  String      @default("Paid")
+  startDate  DateTime?   @db.Date
+  endDate    DateTime?   @db.Date
+  daysCount  Float       @default(1)
+  dates      String
+  reason     String      @default("—")
+  status     LeaveStatus @default(Pending)
+  reviewedBy String?
+  createdAt  DateTime    @default(now())
+}
+
+model Holiday {
+  id          Int      @id @default(autoincrement())
+  name        String
+  holidayDate DateTime @db.Date
+  type        String   @default("Public")
+  createdAt   DateTime @default(now())
+}
+
+model Payment {
+  id        Int           @id @default(autoincrement())
+  userId    Int
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      PaymentType   @default(Salary)
+  amount    Float
+  dueDate   String
+  status    PaymentStatus @default(Pending)
+  paidAt    DateTime?
+  createdAt DateTime      @default(now())
+}
+
+model Payslip {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month           Int
+  year            Int
+  monthLabel      String
+  presentDays     Int      @default(0)
+  paidLeaves      Int      @default(0)
+  holidays        Int      @default(0)
+  halfDays        Int      @default(0)
+  payableDays     Float    @default(0)
+  monthlySalary   Float    @default(0)
+  grossSalary     Float    @default(0)
+  pfDeduction     Float    @default(0)
+  taxDeduction    Float    @default(0)
+  otherDeduction  Float    @default(0)
+  totalDeductions Float    @default(0)
+  netSalary       Float    @default(0)
+  status          String   @default("Generated")
+  generatedAt     DateTime @default(now())
+
+  @@unique([userId, month, year])
+}
+
+model AttendanceViewLog {
+  id           Int      @id @default(autoincrement())
+  viewerId     Int
+  viewer       User     @relation("Viewer", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerRole   String
+  targetUserId Int
+  targetUser   User     @relation("TargetUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  viewedAt     DateTime @default(now())
+}
+
+model CalendarEvent {
+  id         Int      @id @default(autoincrement())
+  title      String
+  dayOfMonth Int
+  month      Int
+  year       Int
+  category   String   @default("meeting")
+  createdAt  DateTime @default(now())
+}
+
+model HelpdeskTicket {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    String   @default("Question")
+  letterType  String   @default("")
+  subject     String
+  description String   @default("")
+  priority    String   @default("Medium")
+  status      String   @default("Open")
+  hrResponse  String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model JobOpening {
+  id         Int         @id @default(autoincrement())
+  title      String
+  department String      @default("Engineering")
+  location   String      @default("Remote / Hybrid")
+  openings   Int         @default(1)
+  salaryBand String      @default("")
+  status     String      @default("Open")
+  createdAt  DateTime    @default(now())
+  candidates Candidate[]
+}
+
+model Candidate {
+  id           Int           @id @default(autoincrement())
+  openingId    Int
+  opening      JobOpening    @relation(fields: [openingId], references: [id], onDelete: Cascade)
+  fullName     String
+  email        String
+  phone        String        @default("")
+  stage        String        @default("Applied")
+  notes        String        @default("")
+  createdAt    DateTime      @default(now())
+  interviews   Interview[]
+  offerLetters OfferLetter[]
+}
+
+model Interview {
+  id          Int       @id @default(autoincrement())
+  candidateId Int
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  round       String    @default("Technical Round")
+  scheduledAt DateTime
+  interviewer String    @default("HR / Lead")
+  status      String    @default("Scheduled")
+  feedback    String    @default("")
+  createdAt   DateTime  @default(now())
+}
+
+model OfferLetter {
+  id            Int       @id @default(autoincrement())
+  candidateId   Int
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobTitle      String
+  department    String    @default("General")
+  monthlySalary Float     @default(0)
+  joiningDate   DateTime  @db.Date
+  status        String    @default("Issued")
+  createdAt     DateTime  @default(now())
+}
+
+model Goal {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @default("")
+  targetDate  String   @default("")
+  progress    Int      @default(0)
+  status      String   @default("In Progress")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PerformanceReview {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cycle          String   @default("H2 2026")
+  selfRating     Int      @default(0)
+  selfNotes      String   @default("")
+  reviewerRating Int      @default(0)
+  reviewerNotes  String   @default("")
+  status         String   @default("Pending Self-Review")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model CompensationChange {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  changeType    String   @default("Increment")
+  oldTitle      String
+  newTitle      String
+  oldSalary     Float
+  newSalary     Float
+  effectiveDate DateTime @db.Date
+  reason        String   @default("")
+  createdAt     DateTime @default(now())
+}
