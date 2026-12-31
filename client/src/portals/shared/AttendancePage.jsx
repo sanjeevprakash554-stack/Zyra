@@ -4,11 +4,17 @@ import { timeNow } from '../../utils/dateTime';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function AttendancePage() {
-  const { checkedIn, checkinTime, toggleAttendance, attendanceHistory } = useWorkspace();
+  const { checkedIn, checkedOutToday, checkinTime, checkoutTime, toggleAttendance, attendanceHistory } =
+    useWorkspace();
 
   const statusText = checkedIn
     ? `Checked in at ${timeNow(checkinTime)}`
-    : 'Not checked in yet';
+    : checkedOutToday
+      ? `Checked out at ${timeNow(checkoutTime)} (Checked in at ${timeNow(checkinTime)})`
+      : 'Not checked in yet';
+
+  const pillTone = checkedIn ? 'green' : checkedOutToday ? 'green' : 'blue';
+  const pillLabel = checkedIn ? 'Working' : checkedOutToday ? 'Checked out' : 'Not checked in';
 
   return (
     <div>
@@ -22,9 +28,7 @@ export default function AttendancePage() {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="section-head">
           <h2>Today&apos;s attendance</h2>
-          <Pill tone={checkedIn ? 'green' : 'blue'}>
-            {checkedIn ? 'Working' : 'Not checked in'}
-          </Pill>
+          <Pill tone={pillTone}>{pillLabel}</Pill>
         </div>
 
         <div className="attendance-box">
@@ -34,8 +38,8 @@ export default function AttendancePage() {
               <small>Current local time</small>
             </div>
           </div>
-          <button className="btn" onClick={toggleAttendance}>
-            {checkedIn ? 'Check out' : 'Check in'}
+          <button className="btn" onClick={toggleAttendance} disabled={checkedOutToday}>
+            {checkedIn ? 'Check out' : checkedOutToday ? 'Checked out' : 'Check in'}
           </button>
         </div>
 
@@ -47,26 +51,30 @@ export default function AttendancePage() {
       <div className="card">
         <div className="section-head">
           <h2>Attendance history</h2>
-          <span className="muted">Sample records</span>
+          <span className="muted">Recent logs</span>
         </div>
         <DataTable headers={['Date', 'Check in', 'Check out', 'Hours', 'Status']}>
-          {attendanceHistory.map((row) => (
-            <tr key={row.date}>
-              <td>{row.date}</td>
-              <td>{row.checkIn}</td>
-              <td>{row.checkOut}</td>
-              <td>{row.hours}</td>
-              <td>
-                <Pill tone={row.status === 'Present' ? 'green' : 'orange'}>{row.status}</Pill>
+          {attendanceHistory.length ? (
+            attendanceHistory.map((row) => (
+              <tr key={row.date}>
+                <td>{row.date}</td>
+                <td>{row.checkIn}</td>
+                <td>{row.checkOut}</td>
+                <td>{row.hours}</td>
+                <td>
+                  <Pill tone={row.status === 'Present' ? 'green' : 'orange'}>{row.status}</Pill>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={5} className="muted">
+                No attendance logs recorded yet.
               </td>
             </tr>
-          ))}
+          )}
         </DataTable>
       </div>
-
-      <p className="footer-note">
-        Prototype note: in Demo mode attendance times live in browser state; switch to PostgreSQL API mode for server timestamps.
-      </p>
     </div>
   );
 }

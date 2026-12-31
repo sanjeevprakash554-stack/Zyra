@@ -130,6 +130,7 @@ export function WorkspaceProvider({ children }) {
 
   const [checkedIn, setCheckedIn] = useState(false);
   const [checkinTime, setCheckinTime] = useState(null);
+  const [checkoutTime, setCheckoutTime] = useState(null);
   const [attendanceHistory, setAttendanceHistory] = useState(INITIAL_ATTENDANCE_HISTORY);
   const [calendarEvents, setCalendarEvents] = useState(INITIAL_CALENDAR_EVENTS);
 
@@ -160,6 +161,7 @@ export function WorkspaceProvider({ children }) {
       const activeCheckIn = Boolean(today?.checkInAt && !today?.checkOutAt);
       setCheckedIn(activeCheckIn);
       setCheckinTime(today?.checkInAt ? new Date(today.checkInAt) : null);
+      setCheckoutTime(today?.checkOutAt ? new Date(today.checkOutAt) : null);
       setAttendanceHistory(mapApiAttendanceHistory(history));
     }
 
@@ -327,6 +329,7 @@ export function WorkspaceProvider({ children }) {
         });
         setCheckedIn(res.checkedIn);
         setCheckinTime(res.log?.checkInAt ? new Date(res.log.checkInAt) : null);
+        setCheckoutTime(res.log?.checkOutAt ? new Date(res.log.checkOutAt) : null);
         showToast(
           res.checkedIn ? `Checked in at ${timeNow()}` : `Checked out at ${timeNow()}`
         );
@@ -337,14 +340,22 @@ export function WorkspaceProvider({ children }) {
       return;
     }
 
+    if (checkinTime && checkoutTime) {
+      showToast('Already checked out for today');
+      return;
+    }
+
     if (!checkedIn) {
       const now = new Date();
       setCheckedIn(true);
       setCheckinTime(now);
+      setCheckoutTime(null);
       showToast(`Checked in at ${timeNow(now)}`);
     } else {
+      const now = new Date();
       setCheckedIn(false);
-      showToast(`Checked out at ${timeNow()}`);
+      setCheckoutTime(now);
+      showToast(`Checked out at ${timeNow(now)}`);
     }
   }
 
@@ -766,7 +777,9 @@ export function WorkspaceProvider({ children }) {
     <WorkspaceContext.Provider
       value={{
         checkedIn,
+        checkedOutToday: Boolean(checkinTime && checkoutTime),
         checkinTime,
+        checkoutTime,
         toggleAttendance,
         attendanceHistory,
         calendarEvents,

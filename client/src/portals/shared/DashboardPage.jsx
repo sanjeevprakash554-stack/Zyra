@@ -15,8 +15,17 @@ import { formatINR } from '../../utils/payroll';
 
 export default function DashboardPage() {
   const { user, role } = useAuth();
-  const { checkedIn, checkinTime, toggleAttendance, tasks, leaves, employees, payments } =
-    useWorkspace();
+  const {
+    checkedIn,
+    checkedOutToday,
+    checkinTime,
+    checkoutTime,
+    toggleAttendance,
+    tasks,
+    leaves,
+    employees,
+    payments,
+  } = useWorkspace();
   const navigate = useNavigate();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
 
@@ -91,14 +100,18 @@ export default function DashboardPage() {
             <div>
               <div className="clock">{timeNow()}</div>
               <div className="muted">
-                {checkedIn ? `Checked in at ${timeNow(checkinTime)}` : 'Not checked in yet'}
+                {checkedIn
+                  ? `Checked in at ${timeNow(checkinTime)}`
+                  : checkedOutToday
+                    ? `Checked out at ${timeNow(checkoutTime)}`
+                    : 'Not checked in yet'}
               </div>
             </div>
-            <button className="btn" onClick={toggleAttendance}>
-              {checkedIn ? 'Check out' : 'Check in'}
+            <button className="btn" onClick={toggleAttendance} disabled={checkedOutToday}>
+              {checkedIn ? 'Check out' : checkedOutToday ? 'Checked out' : 'Check in'}
             </button>
           </div>
-          <ProgressBar percent={checkedIn ? 35 : 0} />
+          <ProgressBar percent={checkedOutToday ? 100 : checkedIn ? 35 : 0} />
           <div className="stat-note" style={{ marginTop: 8 }}>
             Target working day: 8 hours
           </div>

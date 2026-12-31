@@ -8,11 +8,15 @@ const { calculatePayableDays, calculateGrossSalary } = require('../../utils/payr
 const router = express.Router();
 router.use(authMiddleware);
 
+function getBusinessDateUTC() {
+  const istDateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return new Date(`${istDateStr}T00:00:00.000Z`);
+}
+
 router.get(
   '/attendance/today',
   asyncHandler(async (req, res) => {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = getBusinessDateUTC();
     const log = await prisma.attendanceLog.findUnique({
       where: { userId_workDate: { userId: req.user.id, workDate: today } },
     });
@@ -28,8 +32,7 @@ router.get(
 router.post(
   '/attendance/toggle',
   asyncHandler(async (req, res) => {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = getBusinessDateUTC();
     const now = new Date();
 
     const existing = await prisma.attendanceLog.findUnique({
