@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ENV } from '../../../config/env';
 import { calculateGrossSalary, calculatePayableDays, formatINR } from '../../../utils/payroll';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import DataTable from '../../../components/ui/DataTable';
 import Modal from '../../../components/ui/Modal';
+import Pill from '../../../components/ui/Pill';
 
 export default function PayrollPage() {
-  const { staff, updatePayrollMember } = useWorkspace();
+  const { staff, updatePayrollMember, refreshWorkspace } = useWorkspace();
+
+  useEffect(() => {
+    refreshWorkspace();
+  }, [refreshWorkspace]);
   const [editingMember, setEditingMember] = useState(null);
   const [salary, setSalary] = useState('');
   const [present, setPresent] = useState('');
@@ -42,10 +47,11 @@ export default function PayrollPage() {
         <div>
           <h1>Payroll</h1>
           <div className="muted">
-            Gross = salary ÷ {ENV.WORKING_DAYS_PER_MONTH} × payable days. Deductions are not
-            included yet.
+            Auto-synced with attendance check-ins & approved leaves. Gross = salary ÷{' '}
+            {ENV.WORKING_DAYS_PER_MONTH} × payable days.
           </div>
         </div>
+        <Pill tone="green">Auto-synced</Pill>
       </div>
 
       <div className="card">

@@ -83,10 +83,25 @@ router.post(
     });
 
     if (!openLog) {
-      const log = await prisma.attendanceLog.create({
-        data: { userId: req.user.id, workDate: today, checkInAt: now, status: 'Present' },
+      const existingDayLog = await prisma.attendanceLog.findFirst({
+        where: { userId: req.user.id, workDate: today },
+        select: { id: true },
       });
-      return res.json({ checkedIn: true, log });
+
+      const [log] = await prisma.$transaction([
+        prisma.attendanceLog.create({
+          data: { userId: req.user.id, workDate: today, checkInAt: now, status: 'Present' },
+        }),
+        ...(existingDayLog
+          ? []
+          : [
+              prisma.user.update({
+                where: { id: req.user.id },
+                data: { presentDays: { increment: 1 } },
+              }),
+            ]),
+      ]);
+      return res.json({ checkedIn: true, log, syncedPresentDay: !existingDayLog });
     }
 
     const log = await prisma.attendanceLog.update({
@@ -106,6 +121,10 @@ router.get(
     const grossSalary = calculateGrossSalary(user.monthlySalary, user);
     return res.json({
       employee: user.fullName,
+      presentDays: user.presentDays,
+      paidLeaves: user.paidLeaves,
+      holidays: user.holidays,
+      halfDays: user.halfDays,
       payableDays,
       monthlySalary: user.monthlySalary,
       grossSalary,

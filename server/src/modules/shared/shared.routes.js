@@ -3,7 +3,7 @@ const prisma = require('../../config/db');
 const asyncHandler = require('../../utils/asyncHandler');
 const authMiddleware = require('../../middleware/auth.middleware');
 const roleMiddleware = require('../../middleware/role.middleware');
-const { calculatePayableDays } = require('../../utils/payroll');
+const { calculatePayableDays, estimateLeaveDays } = require('../../utils/payroll');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -85,12 +85,47 @@ router.patch(
   roleMiddleware('hr', 'admin'),
   asyncHandler(async (req, res) => {
     const { status } = req.body;
-    const leave = await prisma.leaveRequest.update({
-      where: { id: Number(req.params.id) },
-      data: { status, reviewedBy: req.user.fullName },
-      include: { user: { select: { fullName: true } } },
+    const leaveId = Number(req.params.id);
+    if (!['Pending', 'Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid leave status' });
+    }
+
+    const existing = await prisma.leaveRequest.findUnique({
+      where: { id: leaveId },
+      include: { user: { select: { id: true, paidLeaves: true } } },
     });
-    return res.json({ leave });
+    if (!existing) {
+      return res.status(404).json({ error: 'Leave request not found' });
+    }
+
+    const leaveDays = estimateLeaveDays(existing.dates);
+    const becomingApproved = existing.status !== 'Approved' && status === 'Approved';
+    const revokingApproved = existing.status === 'Approved' && status !== 'Approved';
+
+    const leave = await prisma.$transaction(async (tx) => {
+      const updatedLeave = await tx.leaveRequest.update({
+        where: { id: leaveId },
+        data: { status, reviewedBy: req.user.fullName },
+        include: { user: { select: { fullName: true } } },
+      });
+
+      if (becomingApproved) {
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: { paidLeaves: { increment: leaveDays } },
+        });
+      } else if (revokingApproved) {
+        const nextPaidLeaves = Math.max(0, (existing.user?.paidLeaves || 0) - leaveDays);
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: { paidLeaves: nextPaidLeaves },
+        });
+      }
+
+      return updatedLeave;
+    });
+
+    return res.json({ leave, syncedLeaveDays: becomingApproved ? leaveDays : revokingApproved ? -leaveDays : 0 });
   })
 );
 

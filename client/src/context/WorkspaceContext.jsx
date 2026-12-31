@@ -14,6 +14,7 @@ import {
 import { INITIAL_PROJECTS, INITIAL_VIEW_LOGS } from '../seed/admin.seed';
 import { apiRequest } from '../services/apiClient';
 import { formatDateIN, formatMinutesToHours, timeNow } from '../utils/dateTime';
+import { estimateLeaveDays } from '../utils/payroll';
 import { todayISO } from '../utils/lifecycle';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -126,7 +127,7 @@ function mapApiCalendar(events = []) {
 }
 
 export function WorkspaceProvider({ children }) {
-  const { role, token } = useAuth();
+  const { user, role, token } = useAuth();
   const { showToast } = useToast();
 
   const isApi = ENV.DATA_MODE === 'api' && Boolean(token);
@@ -329,10 +330,10 @@ export function WorkspaceProvider({ children }) {
             id: 0,
             n: slipRes.employee,
             s: slipRes.monthlySalary,
-            p: slipRes.payableDays,
-            l: 0,
-            h: 0,
-            half: 0,
+            p: slipRes.presentDays ?? slipRes.payableDays ?? 0,
+            l: slipRes.paidLeaves ?? 0,
+            h: slipRes.holidays ?? 0,
+            half: slipRes.halfDays ?? 0,
             j: '',
             x: '',
             req: isoDate(slipRes.resignationRequestedDate),
@@ -368,10 +369,17 @@ export function WorkspaceProvider({ children }) {
 
     if (!checkedIn) {
       const now = new Date();
+      const firstCheckInToday = todayLogs.length === 0;
       setCheckedIn(true);
       setCheckinTime(now);
       setCheckoutTime(null);
       setTodayLogs((prev) => [...prev, { id: Date.now(), checkInAt: now.toISOString(), checkOutAt: null }]);
+      if (firstCheckInToday) {
+        const activeName = user?.fullName || (role === ROLES.HR ? 'Sara R' : 'Teenu S');
+        setStaff((prev) =>
+          prev.map((m) => (m.n === activeName ? { ...m, p: (m.p || 0) + 1 } : m))
+        );
+      }
       showToast(`Checked in at ${timeNow(now)}`);
     } else {
       const now = new Date();
@@ -492,12 +500,20 @@ export function WorkspaceProvider({ children }) {
         });
         setLeaves((prev) => prev.map((l) => (l.id === leaveId ? { ...l, status } : l)));
         showToast(`Leave ${status.toLowerCase()}`);
+        await refreshWorkspace();
       } catch (err) {
         showToast(err.message);
       }
       return;
     }
 
+    const targetLeave = leaves.find((l) => l.id === leaveId);
+    if (targetLeave && targetLeave.status !== 'Approved' && status === 'Approved') {
+      const days = estimateLeaveDays(targetLeave.dates);
+      setStaff((prev) =>
+        prev.map((m) => (m.n === targetLeave.name ? { ...m, l: (m.l || 0) + days } : m))
+      );
+    }
     setLeaves((prev) => prev.map((l) => (l.id === leaveId ? { ...l, status } : l)));
     showToast(`Leave ${status.toLowerCase()}`);
   }

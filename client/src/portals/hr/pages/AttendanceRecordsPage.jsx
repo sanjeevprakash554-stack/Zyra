@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatMinutesToHours } from '../../../utils/dateTime';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import DataTable from '../../../components/ui/DataTable';
@@ -13,8 +13,12 @@ function formatOther(member) {
 }
 
 export default function AttendanceRecordsPage() {
-  const { staff, attendanceRecords, recordAttendanceView } = useWorkspace();
+  const { staff, attendanceRecords, recordAttendanceView, refreshWorkspace } = useWorkspace();
   const [selectedMember, setSelectedMember] = useState(null);
+
+  useEffect(() => {
+    refreshWorkspace();
+  }, [refreshWorkspace]);
 
   const records = attendanceRecords.length
     ? attendanceRecords
