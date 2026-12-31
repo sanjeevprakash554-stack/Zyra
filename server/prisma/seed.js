@@ -3,6 +3,7 @@ const ENV = require('../src/config/env');
 const prisma = require('../src/config/db');
 const seedData = require('../src/seed/seedData');
 const { deriveEmploymentStatus, formatEmployeeCode } = require('../src/utils/payroll');
+const { runPhase6Backfill } = require('./backfillPhase6');
 
 async function main() {
   if (process.env.SEED_IF_EMPTY === 'true') {
@@ -27,6 +28,15 @@ async function main() {
   await prisma.holiday.deleteMany();
   await prisma.onboardingTask.deleteMany();
   await prisma.employeeDocument.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.announcement.deleteMany();
+  await prisma.projectDocument.deleteMany();
+  await prisma.payrollRunItem.deleteMany();
+  await prisma.payrollRun.deleteMany();
+  await prisma.expense.deleteMany();
+  await prisma.systemSetting.deleteMany();
+  await prisma.userSession.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
   await prisma.attendanceViewLog.deleteMany();
   await prisma.attendanceLog.deleteMany();
   await prisma.payment.deleteMany();
@@ -37,6 +47,11 @@ async function main() {
   await prisma.invitation.deleteMany();
   await prisma.calendarEvent.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.rolePermission.deleteMany();
+  await prisma.permission.deleteMany();
+  await prisma.roleDefinition.deleteMany();
+  await prisma.designation.deleteMany();
+  await prisma.department.deleteMany();
 
   const passwordHash = await bcrypt.hash(seedData.DEMO_PASSWORD, 10);
   const userMap = {};
@@ -194,6 +209,9 @@ async function main() {
     },
   });
 
+  // Populate Phase 6 persistent Department, Designation, RoleDefinition, Permission & FK links
+  const phase6Summary = await runPhase6Backfill(prisma);
+  console.log('Phase 6 backfill summary:', phase6Summary);
   console.log('Seed completed.');
 }
 

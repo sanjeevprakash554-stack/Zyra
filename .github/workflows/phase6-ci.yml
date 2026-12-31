@@ -1,0 +1,147 @@
+name: Zyra Phase 6 CI Checks
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Run frontend unit & contract tests
+        working-directory: client
+        run: npm test
+
+      - name: Build client with GitHub Pages base path
+        working-directory: client
+        env:
+          VITE_BASE_PATH: /Zyra/
+        run: npm run build
+
+  backend-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Backend JavaScript syntax checks
+        working-directory: server
+        run: |
+          node --check src/app.js
+          node --check src/config/env.js
+          node --check src/utils/token.js
+          node --check src/utils/mailer.js
+          node --check src/utils/session.js
+          node --check src/utils/audit.js
+          node --check src/utils/fileStorage.js
+          node --check src/middleware/auth.middleware.js
+          node --check src/middleware/permission.middleware.js
+          node --check src/middleware/rateLimit.middleware.js
+          node --check src/modules/auth/auth.routes.js
+          node --check src/modules/admin/admin.service.js
+          node --check src/modules/admin/adminPhase7.service.js
+          node --check src/modules/admin/admin.controller.js
+          node --check src/modules/admin/adminPhase7.controller.js
+          node --check src/modules/admin/admin.routes.js
+          node --check prisma/seed.js
+          node --check prisma/backfillPhase6.js
+
+      - name: Run automated backend unit & API tests
+        working-directory: server
+        env:
+          JWT_SECRET: ci-test-jwt-secret-key-minimum-32-chars
+        run: |
+          npm test
+          npm run test:integration
+
+      - name: Validate Prisma schema and generate client
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/zyra_ci?schema=public
+        run: |
+          npx prisma validate
+          npx prisma generate
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    needs: backend-validate
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: zyra_ci
+          POSTGRES_PASSWORD: zyra_ci_ephemeral_password
+          POSTGRES_DB: zyra_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: npx prisma generate
+
+      - name: Deploy migrations to ephemeral CI PostgreSQL DB
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://zyra_ci:zyra_ci_ephemeral_password@localhost:5432/zyra_test?schema=public
+        run: npx prisma migrate deploy
+
+      - name: Verify idempotent RBAC backfill (double run)
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://zyra_ci:zyra_ci_ephemeral_password@localhost:5432/zyra_test?schema=public
+        run: |
+          node prisma/backfillPhase6.js
+          node prisma/backfillPhase6.js
+
+      - name: Run live PostgreSQL & API integration tests
+        working-directory: server
+        env:
+          JWT_SECRET: ci-test-jwt-secret-key-minimum-32-chars
+          TEST_DATABASE_URL: postgresql://zyra_ci:zyra_ci_ephemeral_password@localhost:5432/zyra_test?schema=public
+        run: npm run test:integration

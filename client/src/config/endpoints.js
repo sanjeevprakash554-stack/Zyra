@@ -3,8 +3,13 @@ export const ENDPOINTS = {
   AUTH: {
     REGISTER_ORG: '/api/auth/register-org',
     LOGIN: '/api/auth/login',
+    LOGOUT: '/api/auth/logout',
+    SESSION: '/api/auth/session',
     ME: '/api/auth/me',
     COMPLETE_INVITE: '/api/auth/invite/complete',
+    RESET_REQUEST: '/api/auth/password-reset/request',
+    RESET_VALIDATE: '/api/auth/password-reset/validate',
+    RESET_CONFIRM: '/api/auth/password-reset/confirm',
   },
   USER: {
     ATTENDANCE_TODAY: '/api/user/attendance/today',

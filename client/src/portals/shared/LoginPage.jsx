@@ -75,7 +75,13 @@ export default function LoginPage() {
           Sign in
         </button>
 
-        <div style={{ marginTop: 14, textAlign: 'center' }}>
+        <div style={{ marginTop: 12, textAlign: 'center' }}>
+          <Link to="/reset-password" className="link-btn">
+            Forgot password?
+          </Link>
+        </div>
+
+        <div style={{ marginTop: 8, textAlign: 'center' }}>
           <Link to="/" className="link-btn">
             ← Back to Organization Landing Page
           </Link>

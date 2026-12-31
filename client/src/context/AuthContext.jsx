@@ -130,9 +130,55 @@ export function AuthProvider({ children }) {
     return true;
   }
 
-  function logout() {
+  async function logout() {
+    const activeToken = token;
     persistSession(null, null, BRAND.NAME);
     sessionStorage.removeItem(SESSION_KEYS.ORG);
+    if (ENV.DATA_MODE === 'api' && activeToken) {
+      try {
+        await apiRequest(ENDPOINTS.AUTH.LOGOUT, {
+          method: 'POST',
+          token: activeToken,
+        });
+      } catch {
+        // Local state is already cleared; backend session will expire automatically if unreachable
+      }
+    }
+  }
+
+  async function requestPasswordResetEmail(email) {
+    if (!email?.trim()) {
+      throw new Error('Enter your work email address');
+    }
+    if (ENV.DATA_MODE !== 'api') {
+      return {
+        requested: true,
+        demo: true,
+        message: 'Demo mode: password reset emails are only sent in API mode with SMTP configured.',
+      };
+    }
+    return apiRequest(ENDPOINTS.AUTH.RESET_REQUEST, {
+      method: 'POST',
+      body: { email: email.trim().toLowerCase() },
+    });
+  }
+
+  async function validatePasswordResetToken(resetToken) {
+    if (ENV.DATA_MODE !== 'api') {
+      return { valid: false, error: 'Password reset links require API mode.' };
+    }
+    const qs = new URLSearchParams({ token: String(resetToken || '') });
+    return apiRequest(`${ENDPOINTS.AUTH.RESET_VALIDATE}?${qs.toString()}`);
+  }
+
+  async function confirmPasswordReset({ token: resetToken, password }) {
+    if (ENV.DATA_MODE !== 'api') {
+      throw new Error('Password reset requires API mode.');
+    }
+    return apiRequest(ENDPOINTS.AUTH.RESET_CONFIRM, {
+      method: 'POST',
+      body: { token: resetToken, password },
+    });
   }
 
   return (
@@ -147,6 +193,9 @@ export function AuthProvider({ children }) {
         completeOrgSignup,
         login,
         logout,
+        requestPasswordResetEmail,
+        validatePasswordResetToken,
+        confirmPasswordReset,
       }}
     >
       {children}
