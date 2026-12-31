@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { calculatePayableDays } from '../../../utils/payroll';
 import { formatMinutesToHours } from '../../../utils/dateTime';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import DataTable from '../../../components/ui/DataTable';
 import Pill from '../../../components/ui/Pill';
 import AttendanceHistoryModal from '../components/AttendanceHistoryModal';
+
+function formatOther(member) {
+  const parts = [];
+  if (member.h) parts.push(`${member.h} holiday${member.h > 1 ? 's' : ''}`);
+  if (member.half) parts.push(`${member.half} half day${member.half > 1 ? 's' : ''}`);
+  return parts.length ? parts.join(' · ') : '—';
+}
 
 export default function AttendanceRecordsPage() {
   const { staff, attendanceRecords, recordAttendanceView } = useWorkspace();
@@ -15,8 +21,8 @@ export default function AttendanceRecordsPage() {
     : staff.map((member) => ({
         ...member,
         todayMinutes: 0,
-        totalMinutes: (member.p || 0) * 480 + (member.half || 0) * 240,
-        avgDailyMinutes: member.p ? 480 : 0,
+        totalMinutes: 0,
+        avgDailyMinutes: 0,
         isWorkingNow: false,
         logs: [],
       }));
@@ -32,26 +38,22 @@ export default function AttendanceRecordsPage() {
         <div>
           <h1>Attendance records</h1>
           <div className="muted">
-            Days and actual worked hours calculated from employee check-ins. Opening a record is
-            saved in the view log.
+            Daily worked hours, monthly days worked, leaves, and holidays.
           </div>
         </div>
       </div>
 
       <div className="card">
         <p className="muted" style={{ marginTop: 0 }}>
-          Click any row to see that employee&apos;s check-in sessions and hours breakdown.
+          Click any employee to view their check-in and check-out times.
         </p>
         <DataTable
           headers={[
             'Employee',
-            'Present',
-            'Paid leave',
-            'Holidays',
-            'Half days',
-            'Payable days',
-            'Today hours',
-            'Total hours',
+            'Hours today',
+            'Days worked (Month)',
+            'Leaves',
+            'Other',
             'History',
           ]}
         >
@@ -67,15 +69,12 @@ export default function AttendanceRecordsPage() {
                   {member.isWorkingNow && <Pill tone="green">Working</Pill>}
                 </div>
               </td>
-              <td>{member.p}</td>
-              <td>{member.l}</td>
-              <td>{member.h}</td>
-              <td>{member.half}</td>
-              <td>{calculatePayableDays(member)}</td>
-              <td>{member.todayMinutes ? formatMinutesToHours(member.todayMinutes) : '—'}</td>
               <td>
-                <b>{member.totalMinutes ? formatMinutesToHours(member.totalMinutes) : '—'}</b>
+                <b>{member.todayMinutes ? formatMinutesToHours(member.todayMinutes) : '—'}</b>
               </td>
+              <td>{member.p} days</td>
+              <td>{member.l}</td>
+              <td>{formatOther(member)}</td>
               <td>
                 <button
                   type="button"
