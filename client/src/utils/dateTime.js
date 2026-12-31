@@ -18,6 +18,13 @@ export function formatTodayLabel() {
   });
 }
 
+export function formatMinutesToHours(minutes = 0) {
+  const safe = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
 export function calculateTodayWorkProgress(todayLogs = [], now = new Date(), targetHours = 8) {
   let totalMs = 0;
   for (const entry of todayLogs) {

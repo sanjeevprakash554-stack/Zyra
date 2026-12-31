@@ -126,17 +126,79 @@ router.get(
   '/attendance-records',
   roleMiddleware('hr', 'admin'),
   asyncHandler(async (_req, res) => {
-    const users = await prisma.user.findMany({ orderBy: { id: 'asc' } });
-    const records = users.map((u) => ({
-      id: u.id,
-      fullName: u.fullName,
-      presentDays: u.presentDays,
-      paidLeaves: u.paidLeaves,
-      holidays: u.holidays,
-      halfDays: u.halfDays,
-      payableDays: calculatePayableDays(u),
-      joiningDate: u.joiningDate,
-    }));
+    const istTodayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const nowMs = Date.now();
+
+    const users = await prisma.user.findMany({
+      orderBy: { id: 'asc' },
+      include: {
+        attendanceLogs: {
+          orderBy: { id: 'desc' },
+          take: 30,
+        },
+      },
+    });
+
+    const records = users.map((u) => {
+      let totalMs = 0;
+      let todayMs = 0;
+      let isWorkingNow = false;
+      const distinctDays = new Set();
+
+      const logs = u.attendanceLogs.map((log) => {
+        const workDateStr = new Date(log.workDate).toISOString().slice(0, 10);
+        distinctDays.add(workDateStr);
+
+        let sessionMs = 0;
+        if (log.checkInAt) {
+          const startMs = new Date(log.checkInAt).getTime();
+          const endMs = log.checkOutAt ? new Date(log.checkOutAt).getTime() : nowMs;
+          if (!log.checkOutAt && workDateStr === istTodayStr) {
+            isWorkingNow = true;
+          }
+          if (endMs > startMs) {
+            sessionMs = endMs - startMs;
+          }
+        }
+
+        totalMs += sessionMs;
+        if (workDateStr === istTodayStr) {
+          todayMs += sessionMs;
+        }
+
+        return {
+          id: log.id,
+          workDate: log.workDate,
+          checkInAt: log.checkInAt,
+          checkOutAt: log.checkOutAt,
+          durationMinutes: Math.floor(sessionMs / 60000),
+          status: log.checkOutAt ? log.status : 'Working',
+        };
+      });
+
+      const totalMinutes = Math.floor(totalMs / 60000);
+      const todayMinutes = Math.floor(todayMs / 60000);
+      const loggedDays = distinctDays.size;
+      const avgDailyMinutes = loggedDays ? Math.round(totalMinutes / loggedDays) : 0;
+
+      return {
+        id: u.id,
+        fullName: u.fullName,
+        presentDays: u.presentDays,
+        paidLeaves: u.paidLeaves,
+        holidays: u.holidays,
+        halfDays: u.halfDays,
+        payableDays: calculatePayableDays(u),
+        joiningDate: u.joiningDate,
+        todayMinutes,
+        totalMinutes,
+        avgDailyMinutes,
+        loggedDays,
+        isWorkingNow,
+        logs,
+      };
+    });
+
     return res.json({ records });
   })
 );

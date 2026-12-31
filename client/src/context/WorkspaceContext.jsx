@@ -13,7 +13,7 @@ import {
 } from '../seed/hr.seed';
 import { INITIAL_PROJECTS, INITIAL_VIEW_LOGS } from '../seed/admin.seed';
 import { apiRequest } from '../services/apiClient';
-import { formatDateIN, timeNow } from '../utils/dateTime';
+import { formatDateIN, formatMinutesToHours, timeNow } from '../utils/dateTime';
 import { todayISO } from '../utils/lifecycle';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -142,6 +142,7 @@ export function WorkspaceProvider({ children }) {
   const [payments, setPayments] = useState(INITIAL_PAYMENTS);
   const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
   const [staff, setStaff] = useState(INITIAL_STAFF);
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
   const [viewLogs, setViewLogs] = useState(INITIAL_VIEW_LOGS);
   const [reportMetrics, setReportMetrics] = useState(null);
@@ -224,21 +225,41 @@ export function WorkspaceProvider({ children }) {
         setInvitations(apiInvites);
       }
 
-      if (recRes.status === 'fulfilled' && empRes.status !== 'fulfilled') {
-        setStaff(
-          recRes.value.records.map((r) => ({
-            id: r.id,
-            n: r.fullName,
-            s: 0,
-            p: r.presentDays,
-            l: r.paidLeaves,
-            h: r.holidays,
-            half: r.halfDays,
-            j: isoDate(r.joiningDate),
-            x: '',
-            req: '',
-          }))
-        );
+      if (recRes.status === 'fulfilled') {
+        const mappedRecords = recRes.value.records.map((r) => ({
+          id: r.id,
+          n: r.fullName,
+          p: r.presentDays,
+          l: r.paidLeaves,
+          h: r.holidays,
+          half: r.halfDays,
+          j: isoDate(r.joiningDate),
+          todayMinutes: r.todayMinutes || 0,
+          totalMinutes: r.totalMinutes || 0,
+          avgDailyMinutes: r.avgDailyMinutes || 0,
+          loggedDays: r.loggedDays || 0,
+          isWorkingNow: Boolean(r.isWorkingNow),
+          logs: (r.logs || []).map((log) => ({
+            id: log.id,
+            date: formatDateIN(log.workDate),
+            checkIn: log.checkInAt ? timeNow(new Date(log.checkInAt)) : '—',
+            checkOut: log.checkOutAt ? timeNow(new Date(log.checkOutAt)) : 'Working',
+            hours: formatMinutesToHours(log.durationMinutes),
+            status: log.status || 'Present',
+          })),
+        }));
+        setAttendanceRecords(mappedRecords);
+
+        if (empRes.status !== 'fulfilled') {
+          setStaff(
+            mappedRecords.map((r) => ({
+              ...r,
+              s: 0,
+              x: '',
+              req: '',
+            }))
+          );
+        }
       }
 
       if (repRes.status === 'fulfilled') {
@@ -807,6 +828,7 @@ export function WorkspaceProvider({ children }) {
         markPaymentPaid,
         employees,
         staff,
+        attendanceRecords,
         submitResignation,
         approveExit,
         updatePayrollMember,
