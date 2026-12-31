@@ -71,6 +71,33 @@ export default function ModulesDocsPage() {
   }, [isHrOrAdmin, defaultEmployee?.id]);
 
   const rows = MODULES_DOCS_SEED[role] || [];
+  if (role !== ROLES.HR) {
+    return (
+      <div>
+        <div className="welcome">
+          <div>
+            <h1>Modules &amp; documents</h1>
+            <div className="muted">What each module in your portal works from</div>
+          </div>
+        </div>
+
+        <div className="card">
+          <DataTable headers={['Module', 'Documents', 'What it takes from them']}>
+            {rows.map(([mod, docs, detail]) => (
+              <tr key={mod}>
+                <td>
+                  <b>{mod}</b>
+                </td>
+                <td>{docs}</td>
+                <td>{detail}</td>
+              </tr>
+            ))}
+          </DataTable>
+        </div>
+      </div>
+    );
+  }
+
   const targetEmployee = isHrOrAdmin
     ? activeEmployees.find((e) => String(e.id) === String(selectedEmpId)) || defaultEmployee
     : defaultEmployee;
