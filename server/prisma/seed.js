@@ -5,6 +5,14 @@ const seedData = require('../src/seed/seedData');
 const { deriveEmploymentStatus } = require('../src/utils/payroll');
 
 async function main() {
+  if (process.env.SEED_IF_EMPTY === 'true') {
+    const existingUsers = await prisma.user.count();
+    if (existingUsers > 0) {
+      console.log(`Database already has ${existingUsers} user(s); skipping seed.`);
+      return;
+    }
+  }
+
   console.log(`Seeding ${ENV.APP_NAME} HRMS database...`);
 
   await prisma.attendanceViewLog.deleteMany();

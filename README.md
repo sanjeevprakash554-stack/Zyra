@@ -35,7 +35,18 @@ Each team member owns one portal folder to avoid merge conflicts:
 
 ## Quick Start
 
-### 1. Backend (`server/`)
+### Option A: Run Everything With Docker (Recommended)
+Runs PostgreSQL, the Express API, and the React/Vite frontend together with automatic schema setup and initial seed:
+```bash
+docker compose up --build
+```
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000/api/health`
+- PostgreSQL data persists in the `postgres_data` Docker volume.
+
+### Option B: Run Manually Without Docker
+
+#### 1. Backend (`server/`)
 ```bash
 cd server
 cp .env.example .env
