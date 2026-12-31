@@ -47,6 +47,56 @@ export default function DashboardPage() {
       ? `Good afternoon, ${user?.firstName || 'Teenu'} 👋`
       : `Welcome, ${user?.firstName || ROLE_SHORT_LABELS[role]} 👋`;
 
+  const upcomingCard = (
+    <div className="card">
+      <div className="section-head">
+        <h2>Upcoming</h2>
+        <button className="link-btn" onClick={() => navigate('/app/calendar')}>
+          Open calendar →
+        </button>
+      </div>
+      {INITIAL_UPCOMING_ITEMS.map((item) => (
+        <div className="activity" key={item.title}>
+          <span className={`dot ${item.tone}`} />
+          <div className="activity-main">
+            <b>{item.title}</b>
+            <small>{item.time}</small>
+          </div>
+          <Pill tone={item.tone}>{item.tag}</Pill>
+        </div>
+      ))}
+    </div>
+  );
+
+  const tasksCard = (
+    <div className="card">
+      <div className="section-head">
+        <h2>My tasks</h2>
+        {(role === ROLES.USER || role === ROLES.ADMIN) && (
+          <button className="link-btn" onClick={() => navigate('/app/tasks')}>
+            View board →
+          </button>
+        )}
+      </div>
+      {tasks.slice(0, 3).map((t) => {
+        const tone =
+          t.status === 'Completed' ? 'green' : t.status === 'In Progress' ? 'blue' : 'orange';
+        return (
+          <div className="activity" key={t.id}>
+            <span className="dot" />
+            <div className="activity-main">
+              <b>{t.title}</b>
+              <small>
+                {t.assignee} · Due {t.due}
+              </small>
+            </div>
+            <Pill tone={tone}>{t.status}</Pill>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div>
       <div className="welcome">
@@ -55,9 +105,9 @@ export default function DashboardPage() {
           <div className="muted">Here&apos;s what&apos;s happening with your team today.</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {(role === ROLES.ADMIN || role === ROLES.HR) && (
+          {role === ROLES.ADMIN && (
             <button className="btn secondary" onClick={() => navigate('/app/employees')}>
-              ＋ {role === ROLES.ADMIN ? 'Deploy HR / Member' : 'Invite Member'}
+              ＋ Deploy HR / Member
             </button>
           )}
           {(role === ROLES.USER || role === ROLES.ADMIN) && (
@@ -97,102 +147,69 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="grid two">
-        <div className="card">
-          <div className="section-head">
-            <h2>My attendance</h2>
-            <button className="link-btn" onClick={() => navigate('/app/attendance')}>
-              View details →
-            </button>
-          </div>
-          <div className="attendance-box">
-            <div>
-              <div className="clock">{timeNow()}</div>
-              <div className="muted">
-                {checkedIn
-                  ? `Checked in at ${timeNow(checkinTime)}`
-                  : checkedOutToday
-                    ? `Checked out at ${timeNow(checkoutTime)}`
-                    : 'Not checked in yet'}
+      {role === ROLES.HR ? (
+        <div className="grid two">
+          {upcomingCard}
+          {tasksCard}
+        </div>
+      ) : (
+        <>
+          <div className="grid two">
+            <div className="card">
+              <div className="section-head">
+                <h2>My attendance</h2>
+                <button className="link-btn" onClick={() => navigate('/app/attendance')}>
+                  View details →
+                </button>
+              </div>
+              <div className="attendance-box">
+                <div>
+                  <div className="clock">{timeNow()}</div>
+                  <div className="muted">
+                    {checkedIn
+                      ? `Checked in at ${timeNow(checkinTime)}`
+                      : checkedOutToday
+                        ? `Checked out at ${timeNow(checkoutTime)}`
+                        : 'Not checked in yet'}
+                  </div>
+                </div>
+                <button className="btn" onClick={toggleAttendance}>
+                  {checkedIn ? 'Check out' : 'Check in'}
+                </button>
+              </div>
+              <ProgressBar percent={workProgress.percent} />
+              <div className="stat-note" style={{ marginTop: 8 }}>
+                Worked today: <b>{workProgress.formattedWorked}</b> · Target working day: 8 hours (
+                {workProgress.percent}%)
               </div>
             </div>
-            <button className="btn" onClick={toggleAttendance}>
-              {checkedIn ? 'Check out' : 'Check in'}
-            </button>
-          </div>
-          <ProgressBar percent={workProgress.percent} />
-          <div className="stat-note" style={{ marginTop: 8 }}>
-            Worked today: <b>{workProgress.formattedWorked}</b> · Target working day: 8 hours (
-            {workProgress.percent}%)
-          </div>
-        </div>
 
-        <div className="card">
-          <div className="section-head">
-            <h2>Upcoming</h2>
-            <button className="link-btn" onClick={() => navigate('/app/calendar')}>
-              Open calendar →
-            </button>
+            {upcomingCard}
           </div>
-          {INITIAL_UPCOMING_ITEMS.map((item) => (
-            <div className="activity" key={item.title}>
-              <span className={`dot ${item.tone}`} />
-              <div className="activity-main">
-                <b>{item.title}</b>
-                <small>{item.time}</small>
+
+          <div className="grid two" style={{ marginTop: 16 }}>
+            {tasksCard}
+
+            {role === ROLES.ADMIN && (
+              <div className="card">
+                <div className="section-head">
+                  <h2>Team activity</h2>
+                  <Pill tone="green">Live demo</Pill>
+                </div>
+                {INITIAL_TEAM_ACTIVITY.map((act) => (
+                  <div className="activity" key={act.title}>
+                    <div className="mini-avatar">{act.initials}</div>
+                    <div className="activity-main">
+                      <b>{act.title}</b>
+                      <small>{act.detail}</small>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <Pill tone={item.tone}>{item.tag}</Pill>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid two" style={{ marginTop: 16 }}>
-        <div className="card">
-          <div className="section-head">
-            <h2>My tasks</h2>
-            {(role === ROLES.USER || role === ROLES.ADMIN) && (
-              <button className="link-btn" onClick={() => navigate('/app/tasks')}>
-                View board →
-              </button>
             )}
           </div>
-          {tasks.slice(0, 3).map((t) => {
-            const tone =
-              t.status === 'Completed' ? 'green' : t.status === 'In Progress' ? 'blue' : 'orange';
-            return (
-              <div className="activity" key={t.id}>
-                <span className="dot" />
-                <div className="activity-main">
-                  <b>{t.title}</b>
-                  <small>
-                    {t.assignee} · Due {t.due}
-                  </small>
-                </div>
-                <Pill tone={tone}>{t.status}</Pill>
-              </div>
-            );
-          })}
-        </div>
-
-        {role === ROLES.ADMIN && (
-          <div className="card">
-            <div className="section-head">
-              <h2>Team activity</h2>
-              <Pill tone="green">Live demo</Pill>
-            </div>
-            {INITIAL_TEAM_ACTIVITY.map((act) => (
-              <div className="activity" key={act.title}>
-                <div className="mini-avatar">{act.initials}</div>
-                <div className="activity-main">
-                  <b>{act.title}</b>
-                  <small>{act.detail}</small>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        </>
+      )}
 
       {taskModalOpen && <CreateTaskModal onClose={() => setTaskModalOpen(false)} />}
     </div>
