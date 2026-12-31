@@ -3,7 +3,14 @@ const prisma = require('../../config/db');
 const asyncHandler = require('../../utils/asyncHandler');
 const authMiddleware = require('../../middleware/auth.middleware');
 const roleMiddleware = require('../../middleware/role.middleware');
-const { calculatePayableDays, calculateGrossSalary } = require('../../utils/payroll');
+const {
+  calculatePayableDays,
+  calculateGrossSalary,
+  calculateTotalDeductions,
+  calculateNetSalary,
+  calculateFnfSettlement,
+  formatEmployeeCode,
+} = require('../../utils/payroll');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -114,13 +121,29 @@ router.post(
 
 router.get(
   '/payslip',
-  roleMiddleware('user'),
+  roleMiddleware('user', 'hr', 'admin'),
   asyncHandler(async (req, res) => {
-    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      include: {
+        payslips: { orderBy: [{ year: 'desc' }, { month: 'desc' }] },
+      },
+    });
     const payableDays = calculatePayableDays(user);
     const grossSalary = calculateGrossSalary(user.monthlySalary, user);
+    const totalDeductions = calculateTotalDeductions(user);
+    const netSalary = calculateNetSalary(user.monthlySalary, user);
+    const fnf = calculateFnfSettlement(user);
+
     return res.json({
+      id: user.id,
+      employeeCode: user.employeeCode || formatEmployeeCode(user.id),
       employee: user.fullName,
+      department: user.department,
+      jobTitle: user.jobTitle,
+      joiningDate: user.joiningDate,
+      leavingDate: user.leavingDate,
+      employmentStatus: user.employmentStatus,
       presentDays: user.presentDays,
       paidLeaves: user.paidLeaves,
       holidays: user.holidays,
@@ -128,24 +151,41 @@ router.get(
       payableDays,
       monthlySalary: user.monthlySalary,
       grossSalary,
+      pfDeduction: user.pfDeduction,
+      taxDeduction: user.taxDeduction,
+      otherDeduction: user.otherDeduction,
+      totalDeductions,
+      netSalary,
       resignationRequestedDate: user.resignationRequestedDate,
+      exitReason: user.exitReason,
+      exitClearanceDone: user.exitClearanceDone,
+      fnfSettled: user.fnfSettled,
+      fnfAmount: user.fnfAmount ?? fnf.netSettlement,
+      payslips: user.payslips,
     });
   })
 );
 
 router.post(
   '/resign',
-  roleMiddleware('user'),
+  roleMiddleware('user', 'hr'),
   asyncHandler(async (req, res) => {
-    const { lastWorkingDay } = req.body;
+    const { lastWorkingDay, reason = '' } = req.body;
     if (!lastWorkingDay) {
       return res.status(400).json({ error: 'Last working day is required' });
     }
     const updated = await prisma.user.update({
       where: { id: req.user.id },
-      data: { resignationRequestedDate: new Date(lastWorkingDay) },
+      data: {
+        resignationRequestedDate: new Date(lastWorkingDay),
+        exitReason: String(reason || '').trim() || null,
+      },
     });
-    return res.json({ message: 'Resignation sent to HR', resignationRequestedDate: updated.resignationRequestedDate });
+    return res.json({
+      message: 'Resignation sent to HR',
+      resignationRequestedDate: updated.resignationRequestedDate,
+      exitReason: updated.exitReason,
+    });
   })
 );
 

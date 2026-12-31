@@ -5,8 +5,45 @@ const prisma = require('../../config/db');
 const ENV = require('../../config/env');
 const asyncHandler = require('../../utils/asyncHandler');
 const authMiddleware = require('../../middleware/auth.middleware');
+const { formatEmployeeCode } = require('../../utils/payroll');
 
 const router = express.Router();
+
+const DEFAULT_ONBOARDING_TASKS = [
+  { title: 'Upload government ID proof & resume', category: 'Documents' },
+  { title: 'Submit bank account & PAN details', category: 'Documents' },
+  { title: 'Generate official Employee ID', category: 'Identity' },
+  { title: 'Read & acknowledge company rules and policies', category: 'Rules' },
+];
+
+async function ensureOnboardingAndCode(userId, policiesAccepted = false) {
+  const existingUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { employeeCode: true, onboardingTasks: { select: { id: true } } },
+  });
+  const updates = {};
+  if (!existingUser?.employeeCode) {
+    updates.employeeCode = formatEmployeeCode(userId);
+  }
+  if (policiesAccepted) {
+    updates.policiesAcceptedAt = new Date();
+  }
+  if (Object.keys(updates).length) {
+    await prisma.user.update({ where: { id: userId }, data: updates });
+  }
+  if (!existingUser?.onboardingTasks?.length) {
+    await prisma.onboardingTask.createMany({
+      data: DEFAULT_ONBOARDING_TASKS.map((t) => ({
+        userId,
+        title: t.title,
+        category: t.category,
+        completed: t.category === 'Identity' || (t.category === 'Rules' && policiesAccepted),
+        completedAt:
+          t.category === 'Identity' || (t.category === 'Rules' && policiesAccepted) ? new Date() : null,
+      })),
+    });
+  }
+}
 
 router.post(
   '/register-org',
@@ -23,7 +60,7 @@ router.post(
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
+    const created = await prisma.user.create({
       data: {
         fullName: adminName.trim(),
         organizationName: orgName.trim(),
@@ -33,7 +70,12 @@ router.post(
         department: 'Management',
         jobTitle: 'Founder / Admin',
         employmentStatus: 'active',
+        policiesAcceptedAt: new Date(),
       },
+    });
+    const user = await prisma.user.update({
+      where: { id: created.id },
+      data: { employeeCode: formatEmployeeCode(created.id) },
     });
 
     const token = jwt.sign(
@@ -47,6 +89,7 @@ router.post(
       organizationName: user.organizationName,
       user: {
         id: user.id,
+        employeeCode: user.employeeCode,
         fullName: user.fullName,
         email: user.email,
         role: user.role,
@@ -85,6 +128,7 @@ router.post(
       token,
       user: {
         id: user.id,
+        employeeCode: user.employeeCode || formatEmployeeCode(user.id),
         fullName: user.fullName,
         email: user.email,
         role: user.role,
@@ -98,7 +142,17 @@ router.post(
 router.post(
   '/invite/complete',
   asyncHandler(async (req, res) => {
-    const { token, password, fullName, jobTitle, department } = req.body;
+    const {
+      token,
+      password,
+      fullName,
+      jobTitle,
+      department,
+      phone = '',
+      address = '',
+      emergencyContact = '',
+      policiesAccepted = false,
+    } = req.body;
     if (!token || !password) {
       return res.status(400).json({ error: 'Token and password are required' });
     }
@@ -114,9 +168,13 @@ router.post(
     const user = await prisma.user.upsert({
       where: { email: invite.email },
       update: {
+        fullName: derivedName,
         passwordHash,
         jobTitle: invite.access === 'admin' ? 'Workspace Administrator' : jobTitle || 'Employee',
         department: invite.access === 'admin' ? 'Administration' : department || 'General',
+        phone: String(phone || ''),
+        address: String(address || ''),
+        emergencyContact: String(emergencyContact || ''),
         employmentStatus: 'active',
       },
       create: {
@@ -127,9 +185,14 @@ router.post(
         monthlySalary: invite.monthlySalary,
         jobTitle: invite.access === 'admin' ? 'Workspace Administrator' : jobTitle || 'Employee',
         department: invite.access === 'admin' ? 'Administration' : department || 'General',
+        phone: String(phone || ''),
+        address: String(address || ''),
+        emergencyContact: String(emergencyContact || ''),
         employmentStatus: 'active',
       },
     });
+
+    await ensureOnboardingAndCode(user.id, Boolean(policiesAccepted));
 
     await prisma.invitation.update({
       where: { id: invite.id },
@@ -150,7 +213,17 @@ router.get(
   asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: { id: true, fullName: true, email: true, role: true, department: true, jobTitle: true },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        role: true,
+        department: true,
+        jobTitle: true,
+        phone: true,
+        policiesAcceptedAt: true,
+      },
     });
     return res.json({ user });
   })

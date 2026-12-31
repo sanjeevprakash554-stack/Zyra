@@ -1458,3 +1458,140 @@ tr:nth-child(3n + 3) .mini-avatar,
     text-align: center;
   }
 }
+
+/* Module Tabs, Checklists & Printable Letters */
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.tab-btn {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: var(--ink);
+}
+
+.tab-btn.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  background: var(--panel);
+}
+
+.letter-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  line-height: 1.65;
+}
+
+.letter-box h3 {
+  margin: 0 0 4px;
+}
+
+.letter-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .mobile-bottom-nav,
+  .btn,
+  .tabs,
+  .toolbar {
+    display: none !important;
+  }
+
+  .main,
+  .content {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+/* Clean Upload Bar & Custom File Picker */
+.upload-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.upload-bar input[type='text'],
+.upload-bar select {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  color: var(--ink);
+  outline: none;
+}
+
+.upload-bar .upload-title-input {
+  flex: 1 1 240px;
+  min-width: 220px;
+}
+
+.upload-bar select {
+  flex: 0 0 165px;
+}
+
+.file-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-picker-btn:hover {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.file-picker-btn input[type='file'] {
+  display: none;
+}

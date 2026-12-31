@@ -1,32 +1,15 @@
-import { ArrowLeftRight, BarChart3, Clock, IndianRupee, Sigma, Users } from 'lucide-react';
+import { Navigate } from 'react-router-dom';
+import { Sigma, Users } from 'lucide-react';
 import { ROLES } from '../../config/roles';
-import EmployeesPage from './pages/EmployeesPage';
-import LifecyclePage from './pages/LifecyclePage';
-import AttendanceRecordsPage from './pages/AttendanceRecordsPage';
-import PayrollPage from './pages/PayrollPage';
-import PaymentsPage from './pages/PaymentsPage';
-import ReportsPage from './pages/ReportsPage';
+import PeopleHubPage from './pages/PeopleHubPage';
+import PayrollHubPage from './pages/PayrollHubPage';
 
 export const hrNavItems = [
   {
-    path: '/app/employees',
-    label: 'Team & Invites',
-    shortLabel: 'Team',
+    path: '/app/people',
+    label: 'People',
+    shortLabel: 'People',
     icon: Users,
-    roles: [ROLES.ADMIN, ROLES.HR],
-  },
-  {
-    path: '/app/lifecycle',
-    label: 'Joining & Exit',
-    shortLabel: 'Exit',
-    icon: ArrowLeftRight,
-    roles: [ROLES.HR],
-  },
-  {
-    path: '/app/records',
-    label: 'Attendance Records',
-    shortLabel: 'Records',
-    icon: Clock,
     roles: [ROLES.HR, ROLES.ADMIN],
   },
   {
@@ -36,27 +19,17 @@ export const hrNavItems = [
     icon: Sigma,
     roles: [ROLES.HR],
   },
-  {
-    path: '/app/payments',
-    label: 'Payments',
-    shortLabel: 'Pay',
-    icon: IndianRupee,
-    roles: [ROLES.HR],
-  },
-  {
-    path: '/app/reports',
-    label: 'Reports',
-    shortLabel: 'Reports',
-    icon: BarChart3,
-    roles: [ROLES.HR, ROLES.ADMIN],
-  },
 ];
 
 export const hrRoutes = [
-  { path: 'employees', roles: [ROLES.ADMIN, ROLES.HR], element: <EmployeesPage /> },
-  { path: 'lifecycle', roles: [ROLES.HR], element: <LifecyclePage /> },
-  { path: 'records', roles: [ROLES.HR, ROLES.ADMIN], element: <AttendanceRecordsPage /> },
-  { path: 'payroll', roles: [ROLES.HR], element: <PayrollPage /> },
-  { path: 'payments', roles: [ROLES.HR], element: <PaymentsPage /> },
-  { path: 'reports', roles: [ROLES.HR, ROLES.ADMIN], element: <ReportsPage /> },
+  { path: 'people', roles: [ROLES.HR, ROLES.ADMIN], element: <PeopleHubPage /> },
+  { path: 'payroll', roles: [ROLES.HR], element: <PayrollHubPage /> },
+
+  /* Backward-compatible redirects into the 6-module tabbed hubs */
+  { path: 'employees', roles: [ROLES.HR, ROLES.ADMIN], element: <Navigate to="/app/people?tab=directory" replace /> },
+  { path: 'recruitment', roles: [ROLES.HR, ROLES.ADMIN], element: <Navigate to="/app/people?tab=recruitment" replace /> },
+  { path: 'lifecycle', roles: [ROLES.HR], element: <Navigate to="/app/people?tab=exit" replace /> },
+  { path: 'records', roles: [ROLES.HR, ROLES.ADMIN], element: <Navigate to="/app/time-leave?tab=records" replace /> },
+  { path: 'payments', roles: [ROLES.HR], element: <Navigate to="/app/payroll?tab=payments" replace /> },
+  { path: 'reports', roles: [ROLES.HR, ROLES.ADMIN], element: <Navigate to="/app/dashboard?tab=reports" replace /> },
 ];

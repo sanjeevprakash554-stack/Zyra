@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const ENV = require('../src/config/env');
 const prisma = require('../src/config/db');
 const seedData = require('../src/seed/seedData');
-const { deriveEmploymentStatus } = require('../src/utils/payroll');
+const { deriveEmploymentStatus, formatEmployeeCode } = require('../src/utils/payroll');
 
 async function main() {
   if (process.env.SEED_IF_EMPTY === 'true') {
@@ -15,6 +15,18 @@ async function main() {
 
   console.log(`Seeding ${ENV.APP_NAME} HRMS database...`);
 
+  await prisma.compensationChange.deleteMany();
+  await prisma.performanceReview.deleteMany();
+  await prisma.goal.deleteMany();
+  await prisma.offerLetter.deleteMany();
+  await prisma.interview.deleteMany();
+  await prisma.candidate.deleteMany();
+  await prisma.jobOpening.deleteMany();
+  await prisma.helpdeskTicket.deleteMany();
+  await prisma.payslip.deleteMany();
+  await prisma.holiday.deleteMany();
+  await prisma.onboardingTask.deleteMany();
+  await prisma.employeeDocument.deleteMany();
   await prisma.attendanceViewLog.deleteMany();
   await prisma.attendanceLog.deleteMany();
   await prisma.payment.deleteMany();
@@ -38,8 +50,15 @@ async function main() {
         role: u.role,
         department: u.department,
         jobTitle: u.jobTitle,
+        phone: u.phone || '',
+        address: u.address || '',
+        emergencyContact: u.emergencyContact || '',
         monthlySalary: u.monthlySalary,
+        pfDeduction: u.pfDeduction || 0,
+        taxDeduction: u.taxDeduction || 0,
+        otherDeduction: u.otherDeduction || 0,
         joiningDate: new Date(u.joiningDate),
+        policiesAcceptedAt: new Date(u.joiningDate),
         employmentStatus: deriveEmploymentStatus({ joiningDate: u.joiningDate }),
         presentDays: u.presentDays,
         paidLeaves: u.paidLeaves,
@@ -47,7 +66,11 @@ async function main() {
         halfDays: u.halfDays,
       },
     });
-    userMap[u.email] = created;
+    const withCode = await prisma.user.update({
+      where: { id: created.id },
+      data: { employeeCode: formatEmployeeCode(created.id) },
+    });
+    userMap[u.email] = withCode;
   }
 
   const projectMap = {};
@@ -101,7 +124,76 @@ async function main() {
     }
   }
 
+  await prisma.holiday.createMany({
+    data: [
+      { name: 'Christmas Day', holidayDate: new Date('2026-12-25T00:00:00Z'), type: 'Public' },
+      { name: 'New Year Day', holidayDate: new Date('2027-01-01T00:00:00Z'), type: 'Public' },
+      { name: 'Republic Day', holidayDate: new Date('2027-01-26T00:00:00Z'), type: 'National' },
+    ],
+  });
+
   await prisma.calendarEvent.createMany({ data: seedData.calendarEvents });
+
+  const teenu = Object.values(userMap).find((u) => u.role === 'user');
+  if (teenu) {
+    await prisma.employeeDocument.create({
+      data: {
+        userId: teenu.id,
+        title: 'Signed Offer Letter',
+        docType: 'Offer Letter',
+        fileName: 'offer_letter.pdf',
+        verified: true,
+      },
+    });
+    await prisma.onboardingTask.createMany({
+      data: [
+        { userId: teenu.id, title: 'Upload government ID proof & resume', category: 'Documents', completed: true, completedAt: new Date() },
+        { userId: teenu.id, title: `Generate official Employee ID (${teenu.employeeCode})`, category: 'Identity', completed: true, completedAt: new Date() },
+        { userId: teenu.id, title: 'Read & acknowledge company rules and policies', category: 'Rules', completed: true, completedAt: new Date() },
+      ],
+    });
+    await prisma.helpdeskTicket.create({
+      data: {
+        userId: teenu.id,
+        category: 'Letter Request',
+        letterType: 'Address Proof Letter',
+        subject: 'Address proof letter for bank account',
+        description: 'Need a signed address proof letter on Zyra letterhead.',
+        priority: 'Medium',
+        status: 'Open',
+      },
+    });
+    await prisma.goal.create({
+      data: {
+        userId: teenu.id,
+        title: 'Deliver Attendance & Leave v2 UI',
+        description: 'Complete responsive UI across desktop and mobile.',
+        targetDate: '2027-01-15',
+        progress: 80,
+      },
+    });
+  }
+
+  const opening = await prisma.jobOpening.create({
+    data: {
+      title: 'Frontend React Engineer',
+      department: 'Engineering',
+      location: 'Bengaluru / Hybrid',
+      openings: 2,
+      salaryBand: '₹45,000 – ₹65,000/mo',
+    },
+  });
+  await prisma.candidate.create({
+    data: {
+      openingId: opening.id,
+      fullName: 'Meera Nair',
+      email: 'meera.nair@example.com',
+      phone: '+91 98450 11223',
+      stage: 'Interview',
+      notes: 'Strong React & CSS design systems background.',
+    },
+  });
+
   console.log('Seed completed.');
 }
 

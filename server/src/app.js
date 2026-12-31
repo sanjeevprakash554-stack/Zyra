@@ -11,7 +11,7 @@ const sharedRoutes = require('./modules/shared/shared.routes');
 const app = express();
 
 app.use(cors({ origin: ENV.CLIENT_HOST, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: `${ENV.APP_NAME.toLowerCase()}-hrms` });

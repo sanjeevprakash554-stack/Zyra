@@ -59,6 +59,26 @@ function estimateLeaveDays(datesStr) {
   return 1;
 }
 
+function calculateWorkingLeaveDays(startDate, endDate, holidayIsoDates = []) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return 1;
+  }
+  const holidaySet = new Set(holidayIsoDates);
+  let count = 0;
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const endUtc = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+  while (cursor <= endUtc && count < 60) {
+    const iso = cursor.toISOString().slice(0, 10);
+    if (!holidaySet.has(iso)) {
+      count += 1;
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return Math.max(count, 1);
+}
+
 function calculatePayableDays({ presentDays = 0, paidLeaves = 0, holidays = 0, halfDays = 0 }) {
   return presentDays + paidLeaves + holidays + halfDays * 0.5;
 }
@@ -66,6 +86,33 @@ function calculatePayableDays({ presentDays = 0, paidLeaves = 0, holidays = 0, h
 function calculateGrossSalary(monthlySalary = 0, attendanceSummary = {}) {
   const payableDays = calculatePayableDays(attendanceSummary);
   return Math.round((monthlySalary / ENV.WORKING_DAYS_PER_MONTH) * payableDays * 100) / 100;
+}
+
+function calculateTotalDeductions({ pfDeduction = 0, taxDeduction = 0, otherDeduction = 0 } = {}) {
+  return Math.round((Number(pfDeduction || 0) + Number(taxDeduction || 0) + Number(otherDeduction || 0)) * 100) / 100;
+}
+
+function calculateNetSalary(monthlySalary = 0, summary = {}) {
+  const gross = calculateGrossSalary(monthlySalary, summary);
+  const deductions = calculateTotalDeductions(summary);
+  return Math.max(0, Math.round((gross - deductions) * 100) / 100);
+}
+
+function calculateFnfSettlement(user = {}) {
+  const monthlySalary = Number(user.monthlySalary || 0);
+  const dailyRate = monthlySalary / ENV.WORKING_DAYS_PER_MONTH;
+  const grossSalary = calculateGrossSalary(monthlySalary, user);
+  const unusedPaidLeaves = Math.max(0, Number(user.paidLeaveQuota || 12) - Number(user.paidLeaves || 0));
+  const leaveEncashment = Math.round(unusedPaidLeaves * dailyRate * 100) / 100;
+  const deductions = calculateTotalDeductions(user);
+  const netSettlement = Math.max(0, Math.round((grossSalary + leaveEncashment - deductions) * 100) / 100);
+  return {
+    grossSalary,
+    unusedPaidLeaves,
+    leaveEncashment,
+    deductions,
+    netSettlement,
+  };
 }
 
 function deriveEmploymentStatus({ joiningDate, leavingDate }) {
@@ -81,9 +128,18 @@ function deriveEmploymentStatus({ joiningDate, leavingDate }) {
   return 'active';
 }
 
+function formatEmployeeCode(id) {
+  return `ZYR-${String(id).padStart(4, '0')}`;
+}
+
 module.exports = {
   estimateLeaveDays,
+  calculateWorkingLeaveDays,
   calculatePayableDays,
   calculateGrossSalary,
+  calculateTotalDeductions,
+  calculateNetSalary,
+  calculateFnfSettlement,
   deriveEmploymentStatus,
+  formatEmployeeCode,
 };

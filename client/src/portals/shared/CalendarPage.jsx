@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext';
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function CalendarPage() {
-  const { calendarEvents, addCalendarEvent } = useWorkspace();
+  const { calendarEvents, holidays, addCalendarEvent } = useWorkspace();
   const { showToast } = useToast();
   const { firstDay, totalDays } = getMonthGrid(2026, 11);
 
@@ -19,6 +19,8 @@ export default function CalendarPage() {
 
   const blanks = Array.from({ length: firstDay }, (_, i) => i);
   const days = Array.from({ length: totalDays }, (_, i) => i + 1);
+
+  const decHolidays = holidays.filter((h) => h.holidayDate?.startsWith('2026-12-'));
 
   async function handleAddEvent(e) {
     e.preventDefault();
@@ -37,7 +39,7 @@ export default function CalendarPage() {
       <div className="welcome">
         <div>
           <h1>Calendar</h1>
-          <div className="muted">See deadlines, meetings and planned work in one place.</div>
+          <div className="muted">See deadlines, meetings, and company holidays in one place.</div>
         </div>
         <button className="btn secondary" onClick={() => setModalOpen(true)}>
           ＋ Add event
@@ -58,16 +60,25 @@ export default function CalendarPage() {
           {blanks.map((b) => (
             <div key={`blank-${b}`} />
           ))}
-          {days.map((d) => (
-            <div key={d} className={`day ${d === 30 ? 'today' : ''}`}>
-              <b>{d}</b>
-              {(calendarEvents[d] || []).map((ev, idx) => (
-                <span key={ev.id || `${ev.title}-${idx}`} className={`event ${ev.tone}`}>
-                  {ev.title}
-                </span>
-              ))}
-            </div>
-          ))}
+          {days.map((d) => {
+            const dayIso = `2026-12-${String(d).padStart(2, '0')}`;
+            const dayHolidays = decHolidays.filter((h) => h.holidayDate === dayIso);
+            return (
+              <div key={d} className={`day ${d === 30 ? 'today' : ''}`}>
+                <b>{d}</b>
+                {dayHolidays.map((h) => (
+                  <span key={`hol-${h.id}`} className="event green">
+                    Holiday: {h.name}
+                  </span>
+                ))}
+                {(calendarEvents[d] || []).map((ev, idx) => (
+                  <span key={ev.id || `${ev.title}-${idx}`} className={`event ${ev.tone}`}>
+                    {ev.title}
+                  </span>
+                ))}
+              </div>
+            );
+          })}
         </div>
       </div>
 

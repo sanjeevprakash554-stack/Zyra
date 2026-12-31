@@ -51,7 +51,7 @@ export default function DashboardPage() {
     <div className="card">
       <div className="section-head">
         <h2>Upcoming</h2>
-        <button className="link-btn" onClick={() => navigate('/app/calendar')}>
+        <button className="link-btn" onClick={() => navigate('/app/time-leave?tab=calendar')}>
           Open calendar →
         </button>
       </div>
@@ -106,7 +106,7 @@ export default function DashboardPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {role === ROLES.ADMIN && (
-            <button className="btn secondary" onClick={() => navigate('/app/employees')}>
+            <button className="btn secondary" onClick={() => navigate('/app/people')}>
               ＋ Deploy HR / Member
             </button>
           )}
@@ -158,7 +158,7 @@ export default function DashboardPage() {
             <div className="card">
               <div className="section-head">
                 <h2>My attendance</h2>
-                <button className="link-btn" onClick={() => navigate('/app/attendance')}>
+                <button className="link-btn" onClick={() => navigate('/app/time-leave?tab=checkin')}>
                   View details →
                 </button>
               </div>

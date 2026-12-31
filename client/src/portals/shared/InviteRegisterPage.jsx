@@ -20,6 +20,10 @@ export default function InviteRegisterPage() {
   const [fullName, setFullName] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [department, setDepartment] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [emergencyContact, setEmergencyContact] = useState('');
+  const [policiesAccepted, setPoliciesAccepted] = useState(true);
   const [password, setPassword] = useState('');
   const [done, setDone] = useState(false);
 
@@ -33,6 +37,10 @@ export default function InviteRegisterPage() {
       showToast('Enter your job title and select your department');
       return;
     }
+    if (!policiesAccepted) {
+      showToast('Please acknowledge the company rules and policies');
+      return;
+    }
 
     if (ENV.DATA_MODE === 'api' && token) {
       try {
@@ -43,6 +51,10 @@ export default function InviteRegisterPage() {
             fullName: fullName.trim() || email.split('@')[0],
             jobTitle: jobTitle.trim(),
             department,
+            phone: phone.trim(),
+            address: address.trim(),
+            emergencyContact: emergencyContact.trim(),
+            policiesAccepted,
             password,
           },
         });
@@ -59,9 +71,10 @@ export default function InviteRegisterPage() {
     return (
       <section className="auth-screen">
         <div className="auth-card" style={{ textAlign: 'center' }}>
-          <h2>Invitation completed</h2>
+          <h2>Onboarding completed</h2>
           <p className="muted">
-            Your {access === 'admin' ? 'Admin' : 'Employee'} account details have been submitted.
+            Your {access === 'admin' ? 'Admin' : 'Employee'} ID, contact record, and policy
+            acknowledgment have been saved.
           </p>
           <button className="btn" onClick={() => navigate('/login')}>
             Go to sign in
@@ -75,9 +88,9 @@ export default function InviteRegisterPage() {
     <section className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
         <BrandLogo style={{ marginBottom: 14 }} />
-        <h2 style={{ margin: '0 0 6px' }}>Complete your invitation</h2>
+        <h2 style={{ margin: '0 0 6px' }}>Complete your onboarding</h2>
         <p className="muted" style={{ margin: '0 0 18px' }}>
-          Create your account to join the workspace.
+          Set up your employee record, contact info, and accept company rules.
         </p>
 
         <div className="field">
@@ -91,6 +104,34 @@ export default function InviteRegisterPage() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
+          />
+        </div>
+
+        <div className="grid two">
+          <div className="field">
+            <label>Phone</label>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+            />
+          </div>
+          <div className="field">
+            <label>Emergency contact</label>
+            <input
+              value={emergencyContact}
+              onChange={(e) => setEmergencyContact(e.target.value)}
+              placeholder="Name & phone"
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Address</label>
+          <input
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="City, State"
           />
         </div>
 
@@ -128,8 +169,25 @@ export default function InviteRegisterPage() {
           />
         </div>
 
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 14,
+            fontSize: 13,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={policiesAccepted}
+            onChange={(e) => setPoliciesAccepted(e.target.checked)}
+          />
+          <span>I have read and agree to Zyra&apos;s company rules, code of conduct, and attendance policy.</span>
+        </label>
+
         <button className="btn" type="submit" style={{ width: '100%' }}>
-          Complete registration
+          Complete onboarding
         </button>
       </form>
     </section>
