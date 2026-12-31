@@ -8,7 +8,8 @@ export default function PaymentModal({ onClose }) {
   const { employees, addPayment } = useWorkspace();
   const { showToast } = useToast();
 
-  const [name, setName] = useState(employees[0]?.name || '');
+  const payableEmployees = employees.filter((e) => typeof e.id === 'number' || e.status !== 'Invited');
+  const [selectedName, setSelectedName] = useState(payableEmployees[0]?.name || '');
   const [type, setType] = useState('Salary');
   const [amount, setAmount] = useState('');
   const [dueValue, setDueValue] = useState('');
@@ -17,12 +18,14 @@ export default function PaymentModal({ onClose }) {
   function handleSubmit(e) {
     e.preventDefault();
     const numericAmount = Number(amount);
-    if (!name || !Number.isFinite(numericAmount) || numericAmount <= 0 || !dueValue) {
+    if (!selectedName || !Number.isFinite(numericAmount) || numericAmount <= 0 || !dueValue) {
       showToast('Enter an employee, valid amount and due date');
       return;
     }
+    const matched = payableEmployees.find((emp) => emp.name === selectedName);
     addPayment({
-      name,
+      userId: matched?.id,
+      name: selectedName,
       type,
       amount: numericAmount,
       due: formatDateIN(`${dueValue}T00:00:00`),
@@ -36,9 +39,9 @@ export default function PaymentModal({ onClose }) {
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label>Employee *</label>
-          <select value={name} onChange={(e) => setName(e.target.value)}>
-            {employees.map((emp) => (
-              <option key={emp.name} value={emp.name}>
+          <select value={selectedName} onChange={(e) => setSelectedName(e.target.value)}>
+            {payableEmployees.map((emp) => (
+              <option key={emp.id || emp.name} value={emp.name}>
                 {emp.name}
               </option>
             ))}

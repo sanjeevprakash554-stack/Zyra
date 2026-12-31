@@ -32,6 +32,10 @@ router.get(
         leavingDate: true,
         resignationRequestedDate: true,
         employmentStatus: true,
+        presentDays: true,
+        paidLeaves: true,
+        holidays: true,
+        halfDays: true,
       },
     });
     const invitations = await prisma.invitation.findMany({ orderBy: { createdAt: 'desc' } });
@@ -106,6 +110,53 @@ router.post(
 );
 
 router.post(
+  '/invitations/:id/onboard',
+  roleMiddleware('hr', 'admin'),
+  asyncHandler(async (req, res) => {
+    const inviteId = Number(req.params.id);
+    const invite = await prisma.invitation.findUnique({ where: { id: inviteId } });
+    if (!invite) {
+      return res.status(404).json({ error: 'Invitation not found' });
+    }
+
+    const bcrypt = require('bcryptjs');
+    const passwordHash = await bcrypt.hash('demo123', 10);
+    const fullName = invite.email.split('@')[0];
+
+    const user = await prisma.user.upsert({
+      where: { email: invite.email },
+      update: {
+        role: invite.access,
+        employmentStatus: 'active',
+        joiningDate: new Date(),
+      },
+      create: {
+        fullName,
+        email: invite.email,
+        passwordHash,
+        role: invite.access,
+        monthlySalary: invite.monthlySalary || 0,
+        department: invite.department || 'General',
+        jobTitle: invite.jobTitle || (invite.access === 'hr' ? 'HR Executive' : 'Employee'),
+        employmentStatus: 'active',
+        joiningDate: new Date(),
+      },
+    });
+
+    const updatedInvite = await prisma.invitation.update({
+      where: { id: inviteId },
+      data: {
+        status: 'Completed',
+        jobTitle: user.jobTitle,
+        department: user.department,
+      },
+    });
+
+    return res.json({ user, invitation: updatedInvite });
+  })
+);
+
+router.post(
   '/lifecycle/:userId/approve-exit',
   roleMiddleware('hr'),
   asyncHandler(async (req, res) => {
@@ -147,6 +198,40 @@ router.get(
       grossSalary: calculateGrossSalary(u.monthlySalary, u),
     }));
     return res.json({ rows });
+  })
+);
+
+router.patch(
+  '/payroll/:userId',
+  roleMiddleware('hr'),
+  asyncHandler(async (req, res) => {
+    const userId = Number(req.params.userId);
+    const { monthlySalary, presentDays, paidLeaves, holidays, halfDays } = req.body;
+    const data = {};
+    if (monthlySalary !== undefined) data.monthlySalary = Number(monthlySalary);
+    if (presentDays !== undefined) data.presentDays = Number(presentDays);
+    if (paidLeaves !== undefined) data.paidLeaves = Number(paidLeaves);
+    if (holidays !== undefined) data.holidays = Number(holidays);
+    if (halfDays !== undefined) data.halfDays = Number(halfDays);
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data,
+    });
+
+    return res.json({
+      row: {
+        id: updated.id,
+        fullName: updated.fullName,
+        presentDays: updated.presentDays,
+        paidLeaves: updated.paidLeaves,
+        holidays: updated.holidays,
+        halfDays: updated.halfDays,
+        payableDays: calculatePayableDays(updated),
+        monthlySalary: updated.monthlySalary,
+        grossSalary: calculateGrossSalary(updated.monthlySalary, updated),
+      },
+    });
   })
 );
 

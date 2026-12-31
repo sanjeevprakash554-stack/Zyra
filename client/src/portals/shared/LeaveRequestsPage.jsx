@@ -9,16 +9,20 @@ import Pill from '../../components/ui/Pill';
 import Modal from '../../components/ui/Modal';
 
 export default function LeaveRequestsPage() {
-  const { role } = useAuth();
-  const { leaves, submitLeave, updateLeaveStatus } = useWorkspace();
+  const { user, role } = useAuth();
+  const { employees, leaves, submitLeave, updateLeaveStatus } = useWorkspace();
   const { showToast } = useToast();
 
+  const assignableEmployees = employees.filter((e) => e.status !== 'Invited');
   const [modalOpen, setModalOpen] = useState(false);
-  const [empName, setEmpName] = useState('Teenu S');
+  const [empName, setEmpName] = useState(user?.fullName || assignableEmployees[0]?.name || 'Teenu S');
   const [dates, setDates] = useState('');
   const [reason, setReason] = useState('');
 
-  const visibleLeaves = role === ROLES.USER ? leaves.filter((l) => l.name === 'Teenu S') : leaves;
+  const visibleLeaves =
+    role === ROLES.USER
+      ? leaves.filter((l) => l.name === (user?.fullName || 'Teenu S'))
+      : leaves;
   const pendingCount = leaves.filter((l) => l.status === 'Pending').length;
 
   function handleSubmit(e) {
@@ -102,16 +106,21 @@ export default function LeaveRequestsPage() {
       {modalOpen && (
         <Modal title="Request leave" onClose={() => setModalOpen(false)}>
           <form onSubmit={handleSubmit}>
-            <div className="field">
-              <label>Employee</label>
-              <select value={empName} onChange={(e) => setEmpName(e.target.value)}>
-                {TASK_ASSIGNEES.map((a) => (
-                  <option key={a} value={`${a} ${a === 'Teenu' ? 'S' : a === 'Arun' ? 'K' : 'R'}`}>
-                    {a} {a === 'Teenu' ? 'S' : a === 'Arun' ? 'K' : 'R'}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {role !== ROLES.USER && (
+              <div className="field">
+                <label>Employee</label>
+                <select value={empName} onChange={(e) => setEmpName(e.target.value)}>
+                  {(assignableEmployees.length
+                    ? assignableEmployees.map((e) => e.name)
+                    : TASK_ASSIGNEES
+                  ).map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field">
               <label>Leave date(s)</label>
               <input

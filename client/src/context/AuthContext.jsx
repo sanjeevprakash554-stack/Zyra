@@ -9,12 +9,43 @@ import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
 
+const SESSION_KEYS = {
+  TOKEN: 'zyra_auth_token',
+  USER: 'zyra_auth_user',
+  ORG: 'zyra_org_name',
+};
+
+function readStoredUser() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEYS.USER);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(readStoredUser);
+  const [token, setToken] = useState(() => sessionStorage.getItem(SESSION_KEYS.TOKEN) || null);
   const [pendingOrg, setPendingOrg] = useState(null);
-  const [organizationName, setOrganizationName] = useState(BRAND.NAME);
+  const [organizationName, setOrganizationName] = useState(
+    () => sessionStorage.getItem(SESSION_KEYS.ORG) || BRAND.NAME
+  );
   const { showToast } = useToast();
+
+  function persistSession(nextToken, nextUser, nextOrg) {
+    setToken(nextToken);
+    setUser(nextUser);
+    if (nextOrg) setOrganizationName(nextOrg);
+
+    if (nextToken) sessionStorage.setItem(SESSION_KEYS.TOKEN, nextToken);
+    else sessionStorage.removeItem(SESSION_KEYS.TOKEN);
+
+    if (nextUser) sessionStorage.setItem(SESSION_KEYS.USER, JSON.stringify(nextUser));
+    else sessionStorage.removeItem(SESSION_KEYS.USER);
+
+    if (nextOrg) sessionStorage.setItem(SESSION_KEYS.ORG, nextOrg);
+  }
 
   function startOrganizationSetup({ orgName, teamSize, industry }) {
     if (!orgName?.trim()) {
@@ -43,9 +74,8 @@ export function AuthProvider({ children }) {
           method: 'POST',
           body: { orgName: cleanOrg, adminName: cleanName, email, password },
         });
-        setToken(res.token);
-        setOrganizationName(res.organizationName || cleanOrg);
-        setUser(res.user);
+        const nextUser = { ...res.user, firstName: res.user.fullName?.split(' ')[0] };
+        persistSession(res.token, nextUser, res.organizationName || cleanOrg);
         setPendingOrg(null);
         showToast(`Welcome to ${cleanOrg}!`);
         return true;
@@ -55,8 +85,7 @@ export function AuthProvider({ children }) {
       }
     }
 
-    setOrganizationName(cleanOrg);
-    setUser({
+    const demoUser = {
       id: Date.now(),
       fullName: cleanName,
       firstName: cleanName.split(' ')[0],
@@ -66,7 +95,8 @@ export function AuthProvider({ children }) {
       jobTitle: 'Founder / Admin',
       teamSize: pendingOrg?.teamSize || '',
       industry: pendingOrg?.industry || '',
-    });
+    };
+    persistSession(null, demoUser, cleanOrg);
     setPendingOrg(null);
     showToast(`Welcome to ${cleanOrg}!`);
     return true;
@@ -84,8 +114,8 @@ export function AuthProvider({ children }) {
           method: 'POST',
           body: { email, password },
         });
-        setToken(res.token);
-        setUser(res.user);
+        const nextUser = { ...res.user, firstName: res.user.fullName?.split(' ')[0] };
+        persistSession(res.token, nextUser, res.user.organizationName || organizationName);
         showToast(`Signed in as ${ROLE_SHORT_LABELS[res.user.role] || res.user.role}`);
         return true;
       } catch (err) {
@@ -95,17 +125,14 @@ export function AuthProvider({ children }) {
     }
 
     const demoProfile = DEMO_ACCOUNTS[role];
-    setUser({
-      ...demoProfile,
-      email: email.trim(),
-    });
+    persistSession(null, { ...demoProfile, email: email.trim() }, organizationName);
     showToast(`Signed in as ${ROLE_SHORT_LABELS[role]}`);
     return true;
   }
 
   function logout() {
-    setUser(null);
-    setToken(null);
+    persistSession(null, null, BRAND.NAME);
+    sessionStorage.removeItem(SESSION_KEYS.ORG);
   }
 
   return (

@@ -11,7 +11,7 @@ export default function InviteMemberModal({ onClose }) {
   const [email, setEmail] = useState('');
   const [access, setAccess] = useState('employee');
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -23,17 +23,21 @@ export default function InviteMemberModal({ onClose }) {
       return;
     }
 
-    const { link } = createInvitationRecord(cleanEmail, access);
-    onClose();
+    try {
+      const { link } = await createInvitationRecord(cleanEmail, access);
+      onClose();
 
-    const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
-    const body = encodeURIComponent(
-      `You have been invited to join the ${BRAND.NAME} workspace.\n\nAccess: ${
-        access === 'admin' ? 'Admin' : access === 'hr' ? 'HR' : 'Employee'
-      }\n\nOpen your invitation link: ${link}`
-    );
-    showToast('Invitation created. Your email app will open to send it.');
-    window.location.href = `mailto:${encodeURIComponent(cleanEmail)}?subject=${subject}&body=${body}`;
+      const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
+      const body = encodeURIComponent(
+        `You have been invited to join the ${BRAND.NAME} workspace.\n\nAccess: ${
+          access === 'admin' ? 'Admin' : access === 'hr' ? 'HR' : 'Employee'
+        }\n\nOpen your invitation link: ${link}`
+      );
+      showToast('Invitation created. Your email app will open to send it.');
+      window.location.href = `mailto:${encodeURIComponent(cleanEmail)}?subject=${subject}&body=${body}`;
+    } catch (err) {
+      showToast(err.message || 'Could not create invitation');
+    }
   }
 
   return (

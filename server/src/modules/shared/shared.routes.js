@@ -10,7 +10,7 @@ router.use(authMiddleware);
 
 router.get(
   '/tasks',
-  roleMiddleware('user', 'admin'),
+  roleMiddleware('user', 'hr', 'admin'),
   asyncHandler(async (_req, res) => {
     const tasks = await prisma.task.findMany({
       include: { assignee: { select: { id: true, fullName: true } } },
@@ -69,9 +69,11 @@ router.get(
 router.post(
   '/leaves',
   asyncHandler(async (req, res) => {
-    const { dates, reason = '—' } = req.body;
+    const { dates, reason = '—', userId } = req.body;
+    const targetUserId =
+      req.user.role !== 'user' && userId ? Number(userId) : req.user.id;
     const leave = await prisma.leaveRequest.create({
-      data: { userId: req.user.id, dates, reason },
+      data: { userId: targetUserId, dates, reason },
       include: { user: { select: { fullName: true } } },
     });
     return res.status(201).json({ leave });
@@ -97,6 +99,26 @@ router.get(
   asyncHandler(async (_req, res) => {
     const events = await prisma.calendarEvent.findMany({ orderBy: { dayOfMonth: 'asc' } });
     return res.json({ events });
+  })
+);
+
+router.post(
+  '/calendar',
+  asyncHandler(async (req, res) => {
+    const { title, dayOfMonth, month = 12, year = 2026, category = 'blue' } = req.body;
+    if (!title?.trim() || !dayOfMonth) {
+      return res.status(400).json({ error: 'Event title and day are required' });
+    }
+    const event = await prisma.calendarEvent.create({
+      data: {
+        title: title.trim(),
+        dayOfMonth: Number(dayOfMonth),
+        month: Number(month),
+        year: Number(year),
+        category,
+      },
+    });
+    return res.status(201).json({ event });
   })
 );
 
@@ -148,6 +170,7 @@ router.get(
       tasksOpen: total - completed,
       completionPercent: total ? Math.round((completed / total) * 100) : 0,
       employeesTotal: users.length,
+      presentTotal: users.filter((u) => u.employmentStatus === 'active').length,
     });
   })
 );

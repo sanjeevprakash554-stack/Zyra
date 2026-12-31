@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BRAND } from '../../../config/brand';
+import { ENV } from '../../../config/env';
 import { downloadInviteTemplate, parseInviteSpreadsheet } from '../../../utils/spreadsheet';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useToast } from '../../../context/ToastContext';
@@ -7,9 +8,10 @@ import Modal from '../../../components/ui/Modal';
 import Pill from '../../../components/ui/Pill';
 
 export default function BulkInviteModal({ onClose }) {
-  const { invitations, createInvitationRecord } = useWorkspace();
+  const { invitations, createInvitationRecord, bulkCreateInvitations } = useWorkspace();
   const { showToast } = useToast();
 
+  const [selectedFile, setSelectedFile] = useState(null);
   const [validRows, setValidRows] = useState([]);
   const [issues, setIssues] = useState([]);
   const [error, setError] = useState('');
@@ -18,6 +20,7 @@ export default function BulkInviteModal({ onClose }) {
   async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFile(file);
     setLoading(true);
     setError('');
     try {
@@ -33,23 +36,36 @@ export default function BulkInviteModal({ onClose }) {
     }
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!validRows.length) {
       showToast('Upload a valid Excel or CSV file first');
       return;
     }
-    const created = validRows.map((r) => createInvitationRecord(r.email, r.access));
-    onClose();
 
-    const recipients = created.map((x) => x.email).join(',');
-    const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
-    const body = encodeURIComponent(
-      `You have been invited to join the ${BRAND.NAME} workspace.\n\n${created
-        .map((x) => `${x.email} — ${x.access}\n${x.link}`)
-        .join('\n\n')}`
-    );
-    showToast(`${created.length} invitation(s) created. Opening your email app.`);
-    window.location.href = `mailto:?bcc=${encodeURIComponent(recipients)}&subject=${subject}&body=${body}`;
+    try {
+      let created = [];
+      if (ENV.DATA_MODE === 'api' && selectedFile) {
+        created = await bulkCreateInvitations(selectedFile);
+      } else {
+        created = await Promise.all(
+          validRows.map((r) => createInvitationRecord(r.email, r.access))
+        );
+      }
+
+      onClose();
+
+      const recipients = created.map((x) => x.email).join(',');
+      const subject = encodeURIComponent(`You are invited to join ${BRAND.NAME}`);
+      const body = encodeURIComponent(
+        `You have been invited to join the ${BRAND.NAME} workspace.\n\n${created
+          .map((x) => `${x.email} — ${x.access}\n${x.link}`)
+          .join('\n\n')}`
+      );
+      showToast(`${created.length} invitation(s) created. Opening your email app.`);
+      window.location.href = `mailto:?bcc=${encodeURIComponent(recipients)}&subject=${subject}&body=${body}`;
+    } catch (err) {
+      showToast(err.message || 'Bulk invite failed');
+    }
   }
 
   return (

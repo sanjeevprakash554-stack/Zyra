@@ -78,7 +78,7 @@ export default function EmployeesPage() {
                   ? 'blue'
                   : 'orange';
             return (
-              <tr key={emp.name}>
+              <tr key={emp.id || emp.name}>
                 <td>
                   <div className="person">
                     <div className="mini-avatar">{initials}</div>
@@ -134,7 +134,7 @@ export default function EmployeesPage() {
                         className="btn small soft"
                         onClick={() => completeDemoOnboarding(inv.id)}
                       >
-                        Complete onboarding (demo)
+                        Complete onboarding
                       </button>
                     )}
                   </div>

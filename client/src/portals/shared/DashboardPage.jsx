@@ -11,15 +11,19 @@ import StatCard from '../../components/ui/StatCard';
 import Pill from '../../components/ui/Pill';
 import ProgressBar from '../../components/ui/ProgressBar';
 import CreateTaskModal from './CreateTaskModal';
+import { formatINR } from '../../utils/payroll';
 
 export default function DashboardPage() {
   const { user, role } = useAuth();
-  const { checkedIn, checkinTime, toggleAttendance, tasks, leaves } = useWorkspace();
+  const { checkedIn, checkinTime, toggleAttendance, tasks, leaves, employees, payments } =
+    useWorkspace();
   const navigate = useNavigate();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
 
   const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length;
-  const pendingApprovals = leaves.filter((l) => l.status === 'Pending').length + 1;
+  const pendingApprovals = leaves.filter((l) => l.status === 'Pending').length;
+  const activeCount = employees.filter((e) => e.status === 'Present' || e.status === 'Active').length;
+  const paymentsTotal = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const greeting =
     role === ROLES.USER
       ? `Good afternoon, ${user?.firstName || 'Teenu'} 👋`
@@ -33,9 +37,9 @@ export default function DashboardPage() {
           <div className="muted">Here&apos;s what&apos;s happening with your team today.</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {role === ROLES.ADMIN && (
+          {(role === ROLES.ADMIN || role === ROLES.HR) && (
             <button className="btn secondary" onClick={() => navigate('/app/employees')}>
-              ＋ Deploy HR / Member
+              ＋ {role === ROLES.ADMIN ? 'Deploy HR / Member' : 'Invite Member'}
             </button>
           )}
           {(role === ROLES.USER || role === ROLES.ADMIN) && (
@@ -48,9 +52,9 @@ export default function DashboardPage() {
 
       <div className="grid stats">
         <StatCard
-          label="Present today"
-          value="18"
-          note="of 22 employees"
+          label="Active team"
+          value={activeCount || 0}
+          note={`of ${employees.length} team members`}
           icon={<Users size={17} />}
         />
         <StatCard
@@ -60,16 +64,16 @@ export default function DashboardPage() {
           icon={<TrendingUp size={17} />}
         />
         <StatCard
-          label="Pending approvals"
+          label="Pending leave approvals"
           value={pendingApprovals}
-          note="Leave and reimbursements"
+          note="Awaiting review"
           icon={<Clock size={17} />}
         />
         {role === ROLES.HR && (
           <StatCard
-            label="Payments this month"
-            value="₹4.8L"
-            note="Demo amount · illustrative"
+            label="Payments tracked"
+            value={formatINR(paymentsTotal)}
+            note={`${payments.length} payment records`}
             icon={<IndianRupee size={17} />}
           />
         )}

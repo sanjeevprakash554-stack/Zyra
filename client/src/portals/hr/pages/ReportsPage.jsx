@@ -3,11 +3,18 @@ import Pill from '../../../components/ui/Pill';
 import ProgressBar from '../../../components/ui/ProgressBar';
 
 export default function ReportsPage() {
-  const { tasks } = useWorkspace();
+  const { tasks, staff, leaves, reportMetrics } = useWorkspace();
 
-  const done = tasks.filter((t) => t.status === 'Completed').length;
-  const open = tasks.length - done;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const done = reportMetrics?.tasksCompleted ?? tasks.filter((t) => t.status === 'Completed').length;
+  const open = reportMetrics?.tasksOpen ?? tasks.length - done;
+  const pct =
+    reportMetrics?.completionPercent ??
+    (tasks.length ? Math.round((done / tasks.length) * 100) : 0);
+
+  const totalTeam = reportMetrics?.employeesTotal ?? staff.length;
+  const activeTeam = reportMetrics?.presentTotal ?? staff.length;
+  const attendancePct = totalTeam ? Math.round((activeTeam / totalTeam) * 100) : 0;
+  const pendingLeaves = leaves.filter((l) => l.status === 'Pending').length;
 
   return (
     <div>
@@ -27,21 +34,23 @@ export default function ReportsPage() {
             <h2>Attendance overview</h2>
             <Pill tone="green">This month</Pill>
           </div>
-          <div className="stat-value">92%</div>
-          <div className="muted">Average attendance rate · sample data</div>
-          <ProgressBar percent={92} />
+          <div className="stat-value">{attendancePct}%</div>
+          <div className="muted">Active workforce rate</div>
+          <ProgressBar percent={attendancePct} />
           <div className="activity">
             <div className="activity-main">
-              <b>Present days</b>
-              <small>Based on demo team records</small>
+              <b>Active employees</b>
+              <small>Synced from workspace records</small>
             </div>
-            <b>18 / 22</b>
+            <b>
+              {activeTeam} / {totalTeam}
+            </b>
           </div>
           <div className="activity">
             <div className="activity-main">
-              <b>Pending attendance corrections</b>
+              <b>Pending leave requests</b>
             </div>
-            <b>2</b>
+            <b>{pendingLeaves}</b>
           </div>
         </div>
 

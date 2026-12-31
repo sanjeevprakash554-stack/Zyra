@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import Pill from '../../components/ui/Pill';
+import Modal from '../../components/ui/Modal';
 import { getMonthGrid } from '../../utils/dateTime';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useToast } from '../../context/ToastContext';
@@ -6,12 +8,29 @@ import { useToast } from '../../context/ToastContext';
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function CalendarPage() {
-  const { calendarEvents } = useWorkspace();
+  const { calendarEvents, addCalendarEvent } = useWorkspace();
   const { showToast } = useToast();
   const { firstDay, totalDays } = getMonthGrid(2026, 11);
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [dayOfMonth, setDayOfMonth] = useState('30');
+  const [category, setCategory] = useState('blue');
+
   const blanks = Array.from({ length: firstDay }, (_, i) => i);
   const days = Array.from({ length: totalDays }, (_, i) => i + 1);
+
+  async function handleAddEvent(e) {
+    e.preventDefault();
+    const dayNum = Number(dayOfMonth);
+    if (!title.trim() || !Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) {
+      showToast('Enter an event title and valid day (1–31)');
+      return;
+    }
+    await addCalendarEvent({ title: title.trim(), dayOfMonth: dayNum, category });
+    setTitle('');
+    setModalOpen(false);
+  }
 
   return (
     <div>
@@ -20,10 +39,7 @@ export default function CalendarPage() {
           <h1>Calendar</h1>
           <div className="muted">See deadlines, meetings and planned work in one place.</div>
         </div>
-        <button
-          className="btn secondary"
-          onClick={() => showToast('Calendar event creation can be connected to PostgreSQL next.')}
-        >
+        <button className="btn secondary" onClick={() => setModalOpen(true)}>
           ＋ Add event
         </button>
       </div>
@@ -45,8 +61,8 @@ export default function CalendarPage() {
           {days.map((d) => (
             <div key={d} className={`day ${d === 30 ? 'today' : ''}`}>
               <b>{d}</b>
-              {(calendarEvents[d] || []).map((ev) => (
-                <span key={ev.title} className={`event ${ev.tone}`}>
+              {(calendarEvents[d] || []).map((ev, idx) => (
+                <span key={ev.id || `${ev.title}-${idx}`} className={`event ${ev.tone}`}>
                   {ev.title}
                 </span>
               ))}
@@ -55,9 +71,46 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <p className="footer-note">
-        Calendar items are seeded from <code>seed/shared.seed.js</code>.
-      </p>
+      {modalOpen && (
+        <Modal title="Add calendar event" onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleAddEvent}>
+            <div className="field">
+              <label>Event title *</label>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Monthly payroll review"
+              />
+            </div>
+            <div className="field">
+              <label>Day in December 2026 *</label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={dayOfMonth}
+                onChange={(e) => setDayOfMonth(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label>Category</label>
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="blue">Meeting</option>
+                <option value="green">Task / Milestone</option>
+                <option value="orange">Deadline / Payroll</option>
+              </select>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn secondary" onClick={() => setModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn">
+                Save event
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
