@@ -113,7 +113,7 @@ model AttendanceLog {
   status     String    @default("Present")
   createdAt  DateTime  @default(now())
 
-  @@unique([userId, workDate])
+  @@index([userId, workDate])
 }
 
 model Project {

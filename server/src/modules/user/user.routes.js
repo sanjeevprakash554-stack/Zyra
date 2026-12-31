@@ -17,12 +17,13 @@ router.get(
   '/attendance/today',
   asyncHandler(async (req, res) => {
     const today = getBusinessDateUTC();
-    const log = await prisma.attendanceLog.findUnique({
-      where: { userId_workDate: { userId: req.user.id, workDate: today } },
+    const log = await prisma.attendanceLog.findFirst({
+      where: { userId: req.user.id, workDate: today },
+      orderBy: { id: 'desc' },
     });
     const history = await prisma.attendanceLog.findMany({
       where: { userId: req.user.id },
-      orderBy: { workDate: 'desc' },
+      orderBy: { id: 'desc' },
       take: 15,
     });
     return res.json({ today: log, history });
@@ -35,28 +36,23 @@ router.post(
     const today = getBusinessDateUTC();
     const now = new Date();
 
-    const existing = await prisma.attendanceLog.findUnique({
-      where: { userId_workDate: { userId: req.user.id, workDate: today } },
+    const openLog = await prisma.attendanceLog.findFirst({
+      where: { userId: req.user.id, workDate: today, checkOutAt: null },
+      orderBy: { id: 'desc' },
     });
 
-    if (!existing || !existing.checkInAt) {
-      const log = await prisma.attendanceLog.upsert({
-        where: { userId_workDate: { userId: req.user.id, workDate: today } },
-        update: { checkInAt: now, status: 'Present' },
-        create: { userId: req.user.id, workDate: today, checkInAt: now, status: 'Present' },
+    if (!openLog) {
+      const log = await prisma.attendanceLog.create({
+        data: { userId: req.user.id, workDate: today, checkInAt: now, status: 'Present' },
       });
       return res.json({ checkedIn: true, log });
     }
 
-    if (!existing.checkOutAt) {
-      const log = await prisma.attendanceLog.update({
-        where: { id: existing.id },
-        data: { checkOutAt: now },
-      });
-      return res.json({ checkedIn: false, log });
-    }
-
-    return res.status(400).json({ error: 'Already checked out for today' });
+    const log = await prisma.attendanceLog.update({
+      where: { id: openLog.id },
+      data: { checkOutAt: now },
+    });
+    return res.json({ checkedIn: false, log });
   })
 );
 

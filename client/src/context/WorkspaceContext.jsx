@@ -104,6 +104,7 @@ function mapApiAttendanceHistory(logs = []) {
       hours = `${Math.floor(mins / 60)}h ${mins % 60}m`;
     }
     return {
+      id: log.id,
       date: formatDateIN(log.workDate),
       checkIn,
       checkOut,
@@ -337,11 +338,6 @@ export function WorkspaceProvider({ children }) {
       } catch (err) {
         showToast(err.message);
       }
-      return;
-    }
-
-    if (checkinTime && checkoutTime) {
-      showToast('Already checked out for today');
       return;
     }
 

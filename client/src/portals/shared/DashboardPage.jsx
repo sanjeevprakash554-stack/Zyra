@@ -107,13 +107,9 @@ export default function DashboardPage() {
                     : 'Not checked in yet'}
               </div>
             </div>
-            {checkedOutToday ? (
-              <Pill tone="green">Completed for today</Pill>
-            ) : (
-              <button className="btn" onClick={toggleAttendance}>
-                {checkedIn ? 'Check out' : 'Check in'}
-              </button>
-            )}
+            <button className="btn" onClick={toggleAttendance}>
+              {checkedIn ? 'Check out' : 'Check in'}
+            </button>
           </div>
           <ProgressBar percent={checkedOutToday ? 100 : checkedIn ? 35 : 0} />
           <div className="stat-note" style={{ marginTop: 8 }}>

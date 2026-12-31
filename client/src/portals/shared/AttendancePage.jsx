@@ -10,7 +10,7 @@ export default function AttendancePage() {
   const statusText = checkedIn
     ? `Checked in at ${timeNow(checkinTime)}`
     : checkedOutToday
-      ? `Checked out at ${timeNow(checkoutTime)} (Checked in at ${timeNow(checkinTime)})`
+      ? `Last checked out at ${timeNow(checkoutTime)} (Checked in at ${timeNow(checkinTime)})`
       : 'Not checked in yet';
 
   const pillTone = checkedIn ? 'green' : checkedOutToday ? 'green' : 'blue';
@@ -38,11 +38,9 @@ export default function AttendancePage() {
               <small>Current local time</small>
             </div>
           </div>
-          {!checkedOutToday && (
-            <button className="btn" onClick={toggleAttendance}>
-              {checkedIn ? 'Check out' : 'Check in'}
-            </button>
-          )}
+          <button className="btn" onClick={toggleAttendance}>
+            {checkedIn ? 'Check out' : 'Check in'}
+          </button>
         </div>
 
         <p className="muted" style={{ marginBottom: 0 }}>
@@ -57,8 +55,8 @@ export default function AttendancePage() {
         </div>
         <DataTable headers={['Date', 'Check in', 'Check out', 'Hours', 'Status']}>
           {attendanceHistory.length ? (
-            attendanceHistory.map((row) => (
-              <tr key={row.date}>
+            attendanceHistory.map((row, idx) => (
+              <tr key={row.id || `${row.date}-${idx}`}>
                 <td>{row.date}</td>
                 <td>{row.checkIn}</td>
                 <td>{row.checkOut}</td>
