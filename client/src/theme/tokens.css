@@ -13,13 +13,13 @@
   --lane-bg: #ededf0;
   --white: #ffffff;
 
-  /* 3rd Pop Accent Color (Vibrant Coral-Orange) */
-  --brand: #ff5a36;
-  --brand-hover: #e54826;
-  --brand-2: #ff7a59;
-  --brand-soft: #fff1ed;
-  --brand-border: #ffb4a2;
-  --brand-shadow: rgba(255, 90, 54, 0.22);
+  /* 3rd Pop Accent Color (Vibrant Emerald) */
+  --brand: #10b981;
+  --brand-hover: #059669;
+  --brand-2: #34d399;
+  --brand-soft: #ecfdf5;
+  --brand-border: #6ee7b7;
+  --brand-shadow: rgba(16, 185, 129, 0.22);
 
   /* Pastel Colors for Status Pills & Highlights */
   --green: #16a34a;
