@@ -22,11 +22,51 @@ router.get(
       orderBy: { id: 'asc' },
     });
     const log = todayLogs.length ? todayLogs[todayLogs.length - 1] : null;
-    const history = await prisma.attendanceLog.findMany({
+    const allLogs = await prisma.attendanceLog.findMany({
       where: { userId: req.user.id },
-      orderBy: { id: 'desc' },
-      take: 15,
+      orderBy: { id: 'asc' },
+      take: 120,
     });
+
+    const nowMs = Date.now();
+    const byDay = new Map();
+    for (const entry of allLogs) {
+      const dayKey = new Date(entry.workDate).toISOString().slice(0, 10);
+      let sessionMs = 0;
+      if (entry.checkInAt) {
+        const startMs = new Date(entry.checkInAt).getTime();
+        const endMs = entry.checkOutAt ? new Date(entry.checkOutAt).getTime() : nowMs;
+        if (endMs > startMs) sessionMs = endMs - startMs;
+      }
+
+      const existing = byDay.get(dayKey);
+      if (!existing) {
+        byDay.set(dayKey, {
+          id: dayKey,
+          workDate: entry.workDate,
+          checkInAt: entry.checkInAt,
+          checkOutAt: entry.checkOutAt,
+          totalMs: sessionMs,
+          status: entry.checkOutAt ? entry.status : 'Working',
+        });
+      } else {
+        existing.totalMs += sessionMs;
+        existing.checkOutAt = entry.checkOutAt;
+        existing.status = entry.checkOutAt ? entry.status : 'Working';
+      }
+    }
+
+    const history = Array.from(byDay.values())
+      .sort((a, b) => new Date(b.workDate) - new Date(a.workDate))
+      .slice(0, 15)
+      .map((d) => ({
+        id: d.id,
+        workDate: d.workDate,
+        checkInAt: d.checkInAt,
+        checkOutAt: d.checkOutAt,
+        durationMinutes: Math.floor(d.totalMs / 60000),
+        status: d.status,
+      }));
     return res.json({ today: log, todayLogs, history });
   })
 );

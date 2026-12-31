@@ -143,11 +143,13 @@ router.get(
       let totalMs = 0;
       let todayMs = 0;
       let isWorkingNow = false;
-      const distinctDays = new Set();
+      const byDay = new Map();
 
-      const logs = u.attendanceLogs.map((log) => {
+      // Process oldest-to-newest so earliest checkInAt and latest checkOutAt are accurate.
+      const chronological = [...u.attendanceLogs].sort((a, b) => a.id - b.id);
+
+      for (const log of chronological) {
         const workDateStr = new Date(log.workDate).toISOString().slice(0, 10);
-        distinctDays.add(workDateStr);
 
         let sessionMs = 0;
         if (log.checkInAt) {
@@ -166,19 +168,37 @@ router.get(
           todayMs += sessionMs;
         }
 
-        return {
-          id: log.id,
-          workDate: log.workDate,
-          checkInAt: log.checkInAt,
-          checkOutAt: log.checkOutAt,
-          durationMinutes: Math.floor(sessionMs / 60000),
-          status: log.checkOutAt ? log.status : 'Working',
-        };
-      });
+        const existingDay = byDay.get(workDateStr);
+        if (!existingDay) {
+          byDay.set(workDateStr, {
+            id: workDateStr,
+            workDate: log.workDate,
+            checkInAt: log.checkInAt,
+            checkOutAt: log.checkOutAt,
+            totalMs: sessionMs,
+            status: log.checkOutAt ? log.status : 'Working',
+          });
+        } else {
+          existingDay.totalMs += sessionMs;
+          existingDay.checkOutAt = log.checkOutAt;
+          existingDay.status = log.checkOutAt ? log.status : 'Working';
+        }
+      }
+
+      const logs = Array.from(byDay.values())
+        .sort((a, b) => new Date(b.workDate) - new Date(a.workDate))
+        .map((day) => ({
+          id: day.id,
+          workDate: day.workDate,
+          checkInAt: day.checkInAt,
+          checkOutAt: day.checkOutAt,
+          durationMinutes: Math.floor(day.totalMs / 60000),
+          status: day.status,
+        }));
 
       const totalMinutes = Math.floor(totalMs / 60000);
       const todayMinutes = Math.floor(todayMs / 60000);
-      const loggedDays = distinctDays.size;
+      const loggedDays = byDay.size;
       const avgDailyMinutes = loggedDays ? Math.round(totalMinutes / loggedDays) : 0;
 
       return {

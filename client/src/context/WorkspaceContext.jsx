@@ -99,7 +99,9 @@ function mapApiAttendanceHistory(logs = []) {
     const checkIn = log.checkInAt ? timeNow(new Date(log.checkInAt)) : '—';
     const checkOut = log.checkOutAt ? timeNow(new Date(log.checkOutAt)) : '—';
     let hours = '—';
-    if (log.checkInAt && log.checkOutAt) {
+    if (typeof log.durationMinutes === 'number') {
+      hours = formatMinutesToHours(log.durationMinutes);
+    } else if (log.checkInAt && log.checkOutAt) {
       const mins = Math.max(0, Math.round((new Date(log.checkOutAt) - new Date(log.checkInAt)) / 60000));
       hours = `${Math.floor(mins / 60)}h ${mins % 60}m`;
     }

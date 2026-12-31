@@ -83,8 +83,8 @@ export default function AttendanceHistoryModal({ member, onClose }) {
       {realLogs.length ? (
         <div className="card" style={{ boxShadow: 'none' }}>
           <div className="section-head">
-            <h2>Check-in &amp; Check-out History</h2>
-            <Pill tone="green">{realLogs.length} session(s)</Pill>
+            <h2>Daily Attendance</h2>
+            <Pill tone="green">{realLogs.length} day(s)</Pill>
           </div>
           <DataTable headers={['Date', 'Check in', 'Check out', 'Hours', 'Status']}>
             {realLogs.map((log) => (

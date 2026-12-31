@@ -720,6 +720,10 @@ tr:nth-child(3n + 3) .mini-avatar,
   width: min(680px, 100%);
 }
 
+.modal .table {
+  min-width: 100%;
+}
+
 .modal h2 {
   margin: 0 0 14px;
   font-size: 18px;
