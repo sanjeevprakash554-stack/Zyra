@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Star, Target, TrendingUp } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Star, Target, TrendingUp } from 'lucide-react';
 import { ROLES } from '../../config/roles';
 import { formatINR } from '../../utils/payroll';
 import { useAuth } from '../../context/AuthContext';
@@ -25,7 +25,11 @@ export default function PerformancePage() {
   } = useWorkspace();
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState('goals');
+  const isHr = role === ROLES.HR;
+  const isAdmin = role === ROLES.ADMIN;
+  const showGoals = !isHr;
+
+  const [tab, setTab] = useState(isHr ? 'reviews' : 'goals');
   const [goalModal, setGoalModal] = useState(false);
   const [reviewModal, setReviewModal] = useState(false);
   const [compModal, setCompModal] = useState(false);
@@ -63,11 +67,13 @@ export default function PerformancePage() {
   const visibleReviews = filterMine(performance.reviews);
   const visibleComps = filterMine(performance.compensationChanges);
 
+  const activeTab = !showGoals && tab === 'goals' ? 'reviews' : tab;
+
   async function handleAddGoal(e) {
     e.preventDefault();
     if (!goalTitle.trim()) return showToast('Enter a goal title');
     await createGoal({
-      userId: Number(goalUserId),
+      userId: isAdmin ? Number(goalUserId) : user?.id || 1,
       title: goalTitle.trim(),
       description: goalDesc.trim(),
       targetDate: goalDate,
@@ -132,19 +138,26 @@ export default function PerformancePage() {
     setCompModal(false);
   }
 
+  const pendingReviewsCount = visibleReviews.filter((r) => r.status !== 'Completed').length;
+  const completedReviewsCount = visibleReviews.filter((r) => r.status === 'Completed').length;
+
   return (
     <div>
       <div className="welcome">
         <div>
-          <h1>Performance &amp; growth</h1>
+          <h1>{isHr ? 'Appraisals, increments & promotions' : 'Performance & growth'}</h1>
           <div className="muted">
-            Track employee goals, appraisal reviews, salary increments, and promotions.
+            {isHr
+              ? 'Manage appraisal review cycles, salary increments, and employee promotions.'
+              : 'Track your goals, appraisal reviews, salary increments, and promotions.'}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn secondary" onClick={() => setGoalModal(true)}>
-            ＋ Add goal
-          </button>
+          {showGoals && (
+            <button className="btn secondary" onClick={() => setGoalModal(true)}>
+              ＋ Add goal
+            </button>
+          )}
           <button className="btn secondary" onClick={() => setReviewModal(true)}>
             ＋ Review
           </button>
@@ -157,14 +170,23 @@ export default function PerformancePage() {
       </div>
 
       <div className="grid stats">
-        <StatCard label="Active goals" value={visibleGoals.length} note="OKRs & targets" icon={<Target size={17} />} />
-        <StatCard
-          label="Goals completed"
-          value={visibleGoals.filter((g) => g.progress === 100 || g.status === 'Completed').length}
-          note="100% achieved"
-          icon={<Award size={17} />}
-        />
-        <StatCard label="Reviews" value={visibleReviews.length} note="Appraisal cycles" icon={<Star size={17} />} />
+        {showGoals ? (
+          <>
+            <StatCard label="Active goals" value={visibleGoals.length} note="OKRs & targets" icon={<Target size={17} />} />
+            <StatCard
+              label="Goals completed"
+              value={visibleGoals.filter((g) => g.progress === 100 || g.status === 'Completed').length}
+              note="100% achieved"
+              icon={<Award size={17} />}
+            />
+          </>
+        ) : (
+          <>
+            <StatCard label="Pending reviews" value={pendingReviewsCount} note="Awaiting evaluation" icon={<Clock size={17} />} />
+            <StatCard label="Completed reviews" value={completedReviewsCount} note="Cycle closed" icon={<CheckCircle2 size={17} />} />
+          </>
+        )}
+        <StatCard label="Total reviews" value={visibleReviews.length} note="Appraisal cycles" icon={<Star size={17} />} />
         <StatCard
           label="Increments / promos"
           value={visibleComps.length}
@@ -175,18 +197,32 @@ export default function PerformancePage() {
 
       <div className="card">
         <div className="tabs">
-          <button type="button" className={`tab-btn ${tab === 'goals' ? 'active' : ''}`} onClick={() => setTab('goals')}>
-            Goals ({visibleGoals.length})
-          </button>
-          <button type="button" className={`tab-btn ${tab === 'reviews' ? 'active' : ''}`} onClick={() => setTab('reviews')}>
+          {showGoals && (
+            <button
+              type="button"
+              className={`tab-btn ${activeTab === 'goals' ? 'active' : ''}`}
+              onClick={() => setTab('goals')}
+            >
+              Goals ({visibleGoals.length})
+            </button>
+          )}
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'reviews' ? 'active' : ''}`}
+            onClick={() => setTab('reviews')}
+          >
             Reviews ({visibleReviews.length})
           </button>
-          <button type="button" className={`tab-btn ${tab === 'comp' ? 'active' : ''}`} onClick={() => setTab('comp')}>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'comp' ? 'active' : ''}`}
+            onClick={() => setTab('comp')}
+          >
             Increments &amp; Promotions ({visibleComps.length})
           </button>
         </div>
 
-        {tab === 'goals' && (
+        {activeTab === 'goals' && showGoals && (
           <DataTable headers={['Employee', 'Goal', 'Target Date', 'Progress', 'Update']}>
             {visibleGoals.map((g) => (
               <tr key={g.id}>
@@ -223,7 +259,7 @@ export default function PerformancePage() {
           </DataTable>
         )}
 
-        {tab === 'reviews' && (
+        {activeTab === 'reviews' && (
           <DataTable headers={['Employee', 'Cycle', 'Self Rating', 'HR/Mgr Rating', 'Status', 'Action']}>
             {visibleReviews.map((r) => (
               <tr key={r.id}>
@@ -247,7 +283,7 @@ export default function PerformancePage() {
           </DataTable>
         )}
 
-        {tab === 'comp' && (
+        {activeTab === 'comp' && (
           <DataTable headers={['Employee', 'Type', 'Title Change', 'Salary Change', 'Effective', 'Reason']}>
             {visibleComps.map((c) => (
               <tr key={c.id}>
@@ -263,10 +299,10 @@ export default function PerformancePage() {
         )}
       </div>
 
-      {goalModal && (
-        <Modal title="Add performance goal" onClose={() => setGoalModal(false)}>
+      {goalModal && showGoals && (
+        <Modal title="Add goal" onClose={() => setGoalModal(false)}>
           <form onSubmit={handleAddGoal}>
-            {role !== ROLES.USER && (
+            {isAdmin && (
               <div className="field">
                 <label>Employee</label>
                 <select value={goalUserId} onChange={(e) => setGoalUserId(e.target.value)}>

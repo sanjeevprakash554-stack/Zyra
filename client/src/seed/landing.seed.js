@@ -2,55 +2,36 @@ import { BRAND } from '../config/brand';
 
 export const LANDING_SEED = {
   brandName: BRAND.NAME,
-  navLinks: [
-    { label: 'Overview', href: '#overview' },
-    { label: 'How it works', href: '#steps' },
-  ],
+  headerTag: 'Workforce OS',
   hero: {
-    badge: `${BRAND.NAME} · Modern Workforce Platform`,
+    badge: `${BRAND.NAME} · All-in-One HR & Operations Platform`,
     headline: 'A calmer, simpler way to run your organization.',
     subheadline:
-      'One clean workspace for teams, attendance, and daily operations — built to feel effortless on desktop and mobile.',
+      'Attendance, leave, recruitment, payroll, performance, and HR helpdesk — unified in one clean workspace.',
     primaryCta: 'Get started',
     secondaryCta: 'Sign in',
   },
-  pillarsHeader: {
-    title: 'Designed for clarity, not clutter',
-    subtitle: 'Everything your organization needs to stay aligned from day one.',
-  },
   pillars: [
     {
-      title: 'People First',
-      description: 'Bring employees and HR together in one welcoming, structured workspace.',
+      title: 'People & Recruitment',
+      description:
+        'Employee IDs, KYC document vault, hiring pipeline, onboarding checklists, and exit FnF.',
     },
     {
-      title: 'Effortless Rhythm',
-      description: 'Keep daily schedules, attendance, and approvals simple and transparent.',
+      title: 'Time, Leave & Payroll',
+      description:
+        'Live check-ins, leave balances, company holidays, salary deductions, and PDF payslips.',
     },
     {
-      title: 'Built to Grow',
-      description: 'Start with a small team and scale smoothly without switching tools.',
+      title: 'Performance & Helpdesk',
+      description:
+        'Appraisal reviews, increments, promotions, and HR ticket & letter requests.',
     },
   ],
-  stepsHeader: {
-    title: 'Three steps to your workspace',
-  },
   workflowSteps: [
-    {
-      step: '01',
-      title: 'Name your organization',
-      description: 'Enter your company name and team size.',
-    },
-    {
-      step: '02',
-      title: 'Create your account',
-      description: 'Set up your admin sign-in details.',
-    },
-    {
-      step: '03',
-      title: 'Enter your dashboard',
-      description: 'Invite your team and start working together.',
-    },
+    { step: '01', title: 'Create organization' },
+    { step: '02', title: 'Invite your team' },
+    { step: '03', title: 'Run HR & payroll' },
   ],
   orgSetup: {
     title: 'Create your organization',
@@ -67,9 +48,10 @@ export const LANDING_SEED = {
   authLabels: {
     signInPrompt: 'Already have an organization?',
     signInLabel: 'Sign in',
-    signUpLabel: 'Sign up',
+    signUpLabel: 'Get started',
   },
   footer: {
-    copyright: `© 2026 ${BRAND.NAME}. Simple organization & workforce software.`,
+    tagline: 'Structured HR, attendance, payroll & team operations for modern organizations.',
+    copyright: `© 2026 ${BRAND.NAME}. All rights reserved.`,
   },
 };

@@ -26,6 +26,8 @@ export default function DashboardPage() {
     leaves,
     employees,
     payments,
+    helpdeskTickets,
+    staff,
   } = useWorkspace();
   const navigate = useNavigate();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
@@ -40,6 +42,8 @@ export default function DashboardPage() {
 
   const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length;
   const pendingApprovals = leaves.filter((l) => l.status === 'Pending').length;
+  const openHelpdeskCount = helpdeskTickets.filter((t) => t.status !== 'Resolved').length;
+  const pendingResignationsCount = staff.filter((m) => Boolean(m.req)).length;
   const activeCount = employees.filter((e) => e.status === 'Present' || e.status === 'Active').length;
   const paymentsTotal = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const greeting =
@@ -125,12 +129,21 @@ export default function DashboardPage() {
           note={`of ${employees.length} team members`}
           icon={<Users size={17} />}
         />
-        <StatCard
-          label="Tasks in progress"
-          value={inProgressCount}
-          note="Across active projects"
-          icon={<TrendingUp size={17} />}
-        />
+        {role === ROLES.HR ? (
+          <StatCard
+            label="Open helpdesk tickets"
+            value={openHelpdeskCount}
+            note={`${pendingResignationsCount} exit request${pendingResignationsCount === 1 ? '' : 's'}`}
+            icon={<TrendingUp size={17} />}
+          />
+        ) : (
+          <StatCard
+            label="Tasks in progress"
+            value={inProgressCount}
+            note="Across active projects"
+            icon={<TrendingUp size={17} />}
+          />
+        )}
         <StatCard
           label="Pending leave approvals"
           value={pendingApprovals}
@@ -150,7 +163,37 @@ export default function DashboardPage() {
       {role === ROLES.HR ? (
         <div className="grid two">
           {upcomingCard}
-          {tasksCard}
+          <div className="card">
+            <div className="section-head">
+              <h2>Pending HR requests</h2>
+              <button className="link-btn" onClick={() => navigate('/app/time-leave?tab=leave')}>
+                Review leaves →
+              </button>
+            </div>
+            {leaves.filter((l) => l.status === 'Pending').slice(0, 3).map((l) => (
+              <div className="activity" key={`lv-${l.id}`}>
+                <span className="dot orange" />
+                <div className="activity-main">
+                  <b>{l.name} · Leave request</b>
+                  <small>{l.dates} · {l.reason}</small>
+                </div>
+                <Pill tone="orange">{l.leaveType || 'Leave'}</Pill>
+              </div>
+            ))}
+            {staff.filter((m) => m.req).slice(0, 2).map((m) => (
+              <div className="activity" key={`ex-${m.id}`}>
+                <span className="dot red" />
+                <div className="activity-main">
+                  <b>{m.n} · Exit requested</b>
+                  <small>Last day: {m.req}</small>
+                </div>
+                <Pill tone="red">Exit</Pill>
+              </div>
+            ))}
+            {pendingApprovals === 0 && pendingResignationsCount === 0 && (
+              <p className="muted" style={{ margin: 0 }}>No pending leave or exit requests.</p>
+            )}
+          </div>
         </div>
       ) : (
         <>

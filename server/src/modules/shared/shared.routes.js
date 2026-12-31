@@ -6,6 +6,9 @@ const roleMiddleware = require('../../middleware/role.middleware');
 const {
   estimateLeaveDays,
   calculateWorkingLeaveDays,
+  calculatePayableDays,
+  calculateGrossSalary,
+  calculateNetSalary,
   formatEmployeeCode,
 } = require('../../utils/payroll');
 
@@ -489,10 +492,11 @@ router.get(
 
 router.post(
   '/performance/goals',
+  roleMiddleware('user', 'admin'),
   asyncHandler(async (req, res) => {
     const { userId, title, description = '', targetDate = '' } = req.body;
     if (!title?.trim()) return res.status(400).json({ error: 'Goal title is required' });
-    const targetUserId = req.user.role !== 'user' && userId ? Number(userId) : req.user.id;
+    const targetUserId = req.user.role === 'admin' && userId ? Number(userId) : req.user.id;
     const goal = await prisma.goal.create({
       data: {
         userId: targetUserId,
@@ -508,6 +512,7 @@ router.post(
 
 router.patch(
   '/performance/goals/:id',
+  roleMiddleware('user', 'admin'),
   asyncHandler(async (req, res) => {
     const goalId = Number(req.params.id);
     const existing = await prisma.goal.findUnique({ where: { id: goalId } });
@@ -717,16 +722,65 @@ router.get(
   '/reports',
   roleMiddleware('hr', 'admin'),
   asyncHandler(async (_req, res) => {
-    const [tasks, users] = await Promise.all([prisma.task.findMany(), prisma.user.findMany()]);
+    const istTodayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const todayDate = new Date(`${istTodayStr}T00:00:00.000Z`);
+
+    const [tasks, users, leaves, payments, todayLogs] = await Promise.all([
+      prisma.task.findMany(),
+      prisma.user.findMany(),
+      prisma.leaveRequest.findMany(),
+      prisma.payment.findMany(),
+      prisma.attendanceLog.findMany({ where: { workDate: todayDate } }),
+    ]);
+
     const completed = tasks.filter((t) => t.status === 'Completed').length;
     const total = tasks.length;
+
+    const checkedInIds = new Set(todayLogs.map((l) => l.userId));
+    const workingNowIds = new Set(todayLogs.filter((l) => !l.checkOutAt).map((l) => l.userId));
+
+    const activeEmployees = users.filter((u) => u.employmentStatus === 'active').length;
+    const onboardingCount = users.filter((u) => u.employmentStatus === 'onboarding').length;
+    const noticeCount = users.filter((u) => u.employmentStatus === 'notice_period').length;
+    const exitedCount = users.filter((u) => u.employmentStatus === 'exited').length;
+
+    const totalGrossPayroll = Math.round(
+      users.reduce((sum, u) => sum + calculateGrossSalary(u.monthlySalary, u), 0) * 100
+    ) / 100;
+    const totalNetPayroll = Math.round(
+      users.reduce((sum, u) => sum + calculateNetSalary(u.monthlySalary, u), 0) * 100
+    ) / 100;
+    const totalPayableDays = users.reduce((sum, u) => sum + calculatePayableDays(u), 0);
+
+    const paymentsPaidAmount = payments
+      .filter((p) => p.status === 'Paid')
+      .reduce((sum, p) => sum + (p.amount || 0), 0);
+    const paymentsPendingAmount = payments
+      .filter((p) => p.status === 'Pending')
+      .reduce((sum, p) => sum + (p.amount || 0), 0);
+
     return res.json({
       tasksTotal: total,
       tasksCompleted: completed,
       tasksOpen: total - completed,
       completionPercent: total ? Math.round((completed / total) * 100) : 0,
       employeesTotal: users.length,
-      presentTotal: users.filter((u) => u.employmentStatus === 'active').length,
+      presentTotal: activeEmployees,
+      activeEmployees,
+      onboardingCount,
+      noticeCount,
+      exitedCount,
+      checkedInTodayCount: checkedInIds.size,
+      workingNowCount: workingNowIds.size,
+      leavesTotal: leaves.length,
+      leavesPending: leaves.filter((l) => l.status === 'Pending').length,
+      leavesApproved: leaves.filter((l) => l.status === 'Approved').length,
+      leavesRejected: leaves.filter((l) => l.status === 'Rejected').length,
+      totalGrossPayroll,
+      totalNetPayroll,
+      avgPayableDays: users.length ? Math.round((totalPayableDays / users.length) * 10) / 10 : 0,
+      paymentsPaidAmount,
+      paymentsPendingAmount,
     });
   })
 );
