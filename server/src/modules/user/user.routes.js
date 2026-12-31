@@ -17,16 +17,17 @@ router.get(
   '/attendance/today',
   asyncHandler(async (req, res) => {
     const today = getBusinessDateUTC();
-    const log = await prisma.attendanceLog.findFirst({
+    const todayLogs = await prisma.attendanceLog.findMany({
       where: { userId: req.user.id, workDate: today },
-      orderBy: { id: 'desc' },
+      orderBy: { id: 'asc' },
     });
+    const log = todayLogs.length ? todayLogs[todayLogs.length - 1] : null;
     const history = await prisma.attendanceLog.findMany({
       where: { userId: req.user.id },
       orderBy: { id: 'desc' },
       take: 15,
     });
-    return res.json({ today: log, history });
+    return res.json({ today: log, todayLogs, history });
   })
 );
 

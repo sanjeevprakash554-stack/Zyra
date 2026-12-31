@@ -1,11 +1,29 @@
+import { useEffect, useState } from 'react';
 import DataTable from '../../components/ui/DataTable';
 import Pill from '../../components/ui/Pill';
-import { timeNow } from '../../utils/dateTime';
+import ProgressBar from '../../components/ui/ProgressBar';
+import { calculateTodayWorkProgress, timeNow } from '../../utils/dateTime';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function AttendancePage() {
-  const { checkedIn, checkedOutToday, checkinTime, checkoutTime, toggleAttendance, attendanceHistory } =
-    useWorkspace();
+  const {
+    checkedIn,
+    checkedOutToday,
+    checkinTime,
+    checkoutTime,
+    todayLogs,
+    toggleAttendance,
+    attendanceHistory,
+  } = useWorkspace();
+
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 10000);
+    return () => clearInterval(id);
+  }, []);
+
+  const workProgress = calculateTodayWorkProgress(todayLogs, now, 8);
 
   const statusText = checkedIn
     ? `Checked in at ${timeNow(checkinTime)}`
@@ -34,7 +52,7 @@ export default function AttendancePage() {
         <div className="attendance-box">
           <div>
             <div className="clock">
-              {timeNow()}
+              {timeNow(now)}
               <small>Current local time</small>
             </div>
           </div>
@@ -43,7 +61,13 @@ export default function AttendancePage() {
           </button>
         </div>
 
-        <p className="muted" style={{ marginBottom: 0 }}>
+        <ProgressBar percent={workProgress.percent} />
+        <div className="stat-note" style={{ marginTop: 8 }}>
+          Worked today: <b>{workProgress.formattedWorked}</b> · Target working day: 8 hours (
+          {workProgress.percent}%)
+        </div>
+
+        <p className="muted" style={{ marginBottom: 0, marginTop: 10 }}>
           {statusText}
         </p>
       </div>

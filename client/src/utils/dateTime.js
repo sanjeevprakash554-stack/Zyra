@@ -18,6 +18,30 @@ export function formatTodayLabel() {
   });
 }
 
+export function calculateTodayWorkProgress(todayLogs = [], now = new Date(), targetHours = 8) {
+  let totalMs = 0;
+  for (const entry of todayLogs) {
+    if (!entry?.checkInAt) continue;
+    const start = new Date(entry.checkInAt).getTime();
+    const end = entry.checkOutAt ? new Date(entry.checkOutAt).getTime() : now.getTime();
+    if (end > start) {
+      totalMs += end - start;
+    }
+  }
+
+  const totalMinutes = Math.floor(totalMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  const targetMs = targetHours * 3600 * 1000;
+  const percent = targetMs > 0 ? Math.min(100, Math.round((totalMs / targetMs) * 100)) : 0;
+
+  return {
+    totalMs,
+    formattedWorked: `${hours}h ${String(mins).padStart(2, '0')}m`,
+    percent,
+  };
+}
+
 export function getMonthGrid(year = 2026, monthIndex = 11) {
   const firstDay = new Date(year, monthIndex, 1).getDay();
   const totalDays = new Date(year, monthIndex + 1, 0).getDate();

@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, IndianRupee, TrendingUp, Users } from 'lucide-react';
 import { ROLES, ROLE_SHORT_LABELS } from '../../config/roles';
 import { INITIAL_UPCOMING_ITEMS } from '../../seed/shared.seed';
 import { INITIAL_TEAM_ACTIVITY } from '../../seed/admin.seed';
-import { timeNow } from '../../utils/dateTime';
+import { calculateTodayWorkProgress, timeNow } from '../../utils/dateTime';
 import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import StatCard from '../../components/ui/StatCard';
@@ -20,6 +20,7 @@ export default function DashboardPage() {
     checkedOutToday,
     checkinTime,
     checkoutTime,
+    todayLogs,
     toggleAttendance,
     tasks,
     leaves,
@@ -28,6 +29,14 @@ export default function DashboardPage() {
   } = useWorkspace();
   const navigate = useNavigate();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 10000);
+    return () => clearInterval(id);
+  }, []);
+
+  const workProgress = calculateTodayWorkProgress(todayLogs, now, 8);
 
   const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length;
   const pendingApprovals = leaves.filter((l) => l.status === 'Pending').length;
@@ -111,9 +120,10 @@ export default function DashboardPage() {
               {checkedIn ? 'Check out' : 'Check in'}
             </button>
           </div>
-          <ProgressBar percent={checkedOutToday ? 100 : checkedIn ? 35 : 0} />
+          <ProgressBar percent={workProgress.percent} />
           <div className="stat-note" style={{ marginTop: 8 }}>
-            Target working day: 8 hours
+            Worked today: <b>{workProgress.formattedWorked}</b> · Target working day: 8 hours (
+            {workProgress.percent}%)
           </div>
         </div>
 

@@ -132,6 +132,7 @@ export function WorkspaceProvider({ children }) {
   const [checkedIn, setCheckedIn] = useState(false);
   const [checkinTime, setCheckinTime] = useState(null);
   const [checkoutTime, setCheckoutTime] = useState(null);
+  const [todayLogs, setTodayLogs] = useState([]);
   const [attendanceHistory, setAttendanceHistory] = useState(INITIAL_ATTENDANCE_HISTORY);
   const [calendarEvents, setCalendarEvents] = useState(INITIAL_CALENDAR_EVENTS);
 
@@ -158,11 +159,12 @@ export function WorkspaceProvider({ children }) {
     ]);
 
     if (attRes.status === 'fulfilled') {
-      const { today, history } = attRes.value;
+      const { today, todayLogs: apiTodayLogs, history } = attRes.value;
       const activeCheckIn = Boolean(today?.checkInAt && !today?.checkOutAt);
       setCheckedIn(activeCheckIn);
       setCheckinTime(today?.checkInAt ? new Date(today.checkInAt) : null);
       setCheckoutTime(today?.checkOutAt ? new Date(today.checkOutAt) : null);
+      setTodayLogs(apiTodayLogs || (today ? [today] : []));
       setAttendanceHistory(mapApiAttendanceHistory(history));
     }
 
@@ -346,11 +348,22 @@ export function WorkspaceProvider({ children }) {
       setCheckedIn(true);
       setCheckinTime(now);
       setCheckoutTime(null);
+      setTodayLogs((prev) => [...prev, { id: Date.now(), checkInAt: now.toISOString(), checkOutAt: null }]);
       showToast(`Checked in at ${timeNow(now)}`);
     } else {
       const now = new Date();
       setCheckedIn(false);
       setCheckoutTime(now);
+      setTodayLogs((prev) => {
+        const next = [...prev];
+        for (let i = next.length - 1; i >= 0; i--) {
+          if (!next[i].checkOutAt) {
+            next[i] = { ...next[i], checkOutAt: now.toISOString() };
+            break;
+          }
+        }
+        return next;
+      });
       showToast(`Checked out at ${timeNow(now)}`);
     }
   }
@@ -776,6 +789,7 @@ export function WorkspaceProvider({ children }) {
         checkedOutToday: Boolean(checkinTime && checkoutTime),
         checkinTime,
         checkoutTime,
+        todayLogs,
         toggleAttendance,
         attendanceHistory,
         calendarEvents,
