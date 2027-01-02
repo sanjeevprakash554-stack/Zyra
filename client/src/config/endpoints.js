@@ -75,4 +75,15 @@ export const ENDPOINTS = {
     PERFORMANCE_REVIEWS: '/api/shared/performance/reviews',
     PERFORMANCE_REVIEW: (id) => `/api/shared/performance/reviews/${id}`,
   },
+  QUESTIONNAIRE: {
+    ROOT: '/api/questionnaire',
+    DEPARTMENTS: '/api/questionnaire/departments',
+    DEPARTMENT: (id) => `/api/questionnaire/departments/${id}`,
+    TEAMS: '/api/questionnaire/teams',
+    TEAM: (id) => `/api/questionnaire/teams/${id}`,
+    DESIGNATIONS: '/api/questionnaire/designations',
+    DESIGNATION: (id) => `/api/questionnaire/designations/${id}`,
+    USERS: '/api/questionnaire/users',
+    USER: (id) => `/api/questionnaire/users/${id}`,
+  },
 };

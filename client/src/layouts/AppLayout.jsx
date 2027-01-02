@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { BRAND } from '../config/brand';
-import { ROLE_AVATARS, ROLE_SHORT_LABELS } from '../config/roles';
+import { ROLES, ROLE_AVATARS, ROLE_SHORT_LABELS } from '../config/roles';
 import BrandLogo from '../components/ui/BrandLogo';
 import { formatTodayLabel } from '../utils/dateTime';
 import { useAuth } from '../context/AuthContext';
+import '../theme/zyra-scoped-theme.css';
 
 export default function AppLayout({ navItems }) {
   const { role, organizationName, logout } = useAuth();
@@ -16,6 +17,13 @@ export default function AppLayout({ navItems }) {
   const allowedNav = navItems.filter((item) => item.roles.includes(role));
   const activeItem = allowedNav.find((item) => location.pathname === item.path);
   const mobileQuickNav = allowedNav.slice(0, 4);
+  const isReportsTab =
+    location.pathname === '/app/dashboard' &&
+    new URLSearchParams(location.search).get('tab') === 'reports';
+  const useLavenderTheme =
+    role === ROLES.USER ||
+    location.pathname === '/app/questionnaire' ||
+    (location.pathname === '/app/dashboard' && !isReportsTab && role !== ROLES.HR);
 
   function handleLogout() {
     logout();
@@ -23,7 +31,7 @@ export default function AppLayout({ navItems }) {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${useLavenderTheme ? 'zyra-lavender-theme' : ''}`}>
       <div
         className={`drawer-backdrop ${drawerOpen ? 'open' : ''}`}
         onClick={() => setDrawerOpen(false)}

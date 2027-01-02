@@ -13,21 +13,41 @@ const SESSION_KEYS = {
   TOKEN: 'zyra_auth_token',
   USER: 'zyra_auth_user',
   ORG: 'zyra_org_name',
+  PENDING_ORG: 'zyra_pending_org',
+  SETUP_SESSION: 'zyra_setup_session',
+  WIZARD_STEP: 'zyra_signup_wizard_step',
+  DEMO_ADMINS: 'zyra_registered_demo_admins',
+  LAST_EMAIL: 'zyra_last_registered_email',
 };
 
-function readStoredUser() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function readJson(key, fallback = null) {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEYS.USER);
-    return raw ? JSON.parse(raw) : null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return null;
+    return fallback;
+  }
+}
+
+function writeJson(key, value) {
+  try {
+    if (value === null || value === undefined) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore storage errors */
   }
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readStoredUser);
+  const [user, setUser] = useState(() => readJson(SESSION_KEYS.USER, null));
   const [token, setToken] = useState(() => sessionStorage.getItem(SESSION_KEYS.TOKEN) || null);
-  const [pendingOrg, setPendingOrg] = useState(null);
+  const [pendingOrg, setPendingOrg] = useState(() => readJson(SESSION_KEYS.PENDING_ORG, null));
+  const [setupSession, setSetupSession] = useState(() => readJson(SESSION_KEYS.SETUP_SESSION, null));
+  const [lastRegisteredEmail, setLastRegisteredEmail] = useState(
+    () => sessionStorage.getItem(SESSION_KEYS.LAST_EMAIL) || ''
+  );
   const [organizationName, setOrganizationName] = useState(
     () => sessionStorage.getItem(SESSION_KEYS.ORG) || BRAND.NAME
   );
@@ -41,93 +61,194 @@ export function AuthProvider({ children }) {
     if (nextToken) sessionStorage.setItem(SESSION_KEYS.TOKEN, nextToken);
     else sessionStorage.removeItem(SESSION_KEYS.TOKEN);
 
-    if (nextUser) sessionStorage.setItem(SESSION_KEYS.USER, JSON.stringify(nextUser));
+    if (nextUser) writeJson(SESSION_KEYS.USER, nextUser);
     else sessionStorage.removeItem(SESSION_KEYS.USER);
 
     if (nextOrg) sessionStorage.setItem(SESSION_KEYS.ORG, nextOrg);
   }
 
-  function startOrganizationSetup({ orgName, teamSize, industry }) {
+  function persistSetupSession(nextSetup) {
+    setSetupSession(nextSetup);
+    writeJson(SESSION_KEYS.SETUP_SESSION, nextSetup);
+  }
+
+  function startOrganizationSetup({ orgName, teamSize, industry, fullName, email }) {
     if (!orgName?.trim()) {
       showToast('Please enter your organization name');
       return false;
     }
     const cleanOrg = orgName.trim();
-    setPendingOrg({ orgName: cleanOrg, teamSize, industry });
+    const nextPending = {
+      orgName: cleanOrg,
+      teamSize: teamSize || '',
+      industry: industry || '',
+      fullName: fullName || '',
+      email: email || '',
+    };
+    setPendingOrg(nextPending);
+    writeJson(SESSION_KEYS.PENDING_ORG, nextPending);
     setOrganizationName(cleanOrg);
-    showToast(`Organization "${cleanOrg}" created. Complete sign up next.`);
+    sessionStorage.setItem(SESSION_KEYS.ORG, cleanOrg);
     return true;
   }
 
   async function completeOrgSignup({ orgName, fullName, email, password }) {
     const cleanOrg = (orgName || pendingOrg?.orgName || '').trim();
-    if (!cleanOrg || !fullName?.trim() || !email?.trim() || !password) {
+    const cleanName = String(fullName || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!cleanOrg || !cleanName || !cleanEmail || !password) {
       showToast('Please enter organization name, full name, email and password');
-      return false;
+      return { ok: false, error: 'All fields are required' };
+    }
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      showToast('Enter a valid work email address');
+      return { ok: false, error: 'Enter a valid work email address' };
+    }
+    if (String(password).length < 8) {
+      showToast('Password must be at least 8 characters');
+      return { ok: false, error: 'Password must be at least 8 characters' };
     }
 
-    const cleanName = fullName.trim();
-
+    /* Do NOT auto-login after company registration: store setup-only session for /questionnaire */
     if (ENV.DATA_MODE === 'api') {
       try {
         const res = await apiRequest(ENDPOINTS.AUTH.REGISTER_ORG, {
           method: 'POST',
-          body: { orgName: cleanOrg, adminName: cleanName, email, password },
+          body: { orgName: cleanOrg, adminName: cleanName, email: cleanEmail, password },
         });
-        const nextUser = { ...res.user, firstName: res.user.fullName?.split(' ')[0] };
-        persistSession(res.token, nextUser, res.organizationName || cleanOrg);
+        const resolvedOrg = res.organizationName || cleanOrg;
+        persistSetupSession({
+          token: res.token,
+          organizationName: resolvedOrg,
+          teamSize: pendingOrg?.teamSize || '',
+          email: cleanEmail,
+          fullName: cleanName,
+        });
+        setOrganizationName(resolvedOrg);
+        sessionStorage.setItem(SESSION_KEYS.ORG, resolvedOrg);
+        setLastRegisteredEmail(cleanEmail);
+        sessionStorage.setItem(SESSION_KEYS.LAST_EMAIL, cleanEmail);
         setPendingOrg(null);
-        showToast(`Welcome to ${cleanOrg}!`);
-        return true;
+        writeJson(SESSION_KEYS.PENDING_ORG, null);
+        showToast(`Organization "${resolvedOrg}" registered. Complete the setup questions next.`);
+        return { ok: true };
       } catch (err) {
         showToast(err.message);
-        return false;
+        return { ok: false, error: err.message };
       }
     }
 
-    const demoUser = {
+    /* Demo mode: persist registered admin credentials so /login validates them */
+    const demoAdmins = readJson(SESSION_KEYS.DEMO_ADMINS, []);
+    const builtInEmails = Object.values(DEMO_ACCOUNTS).map((a) => a.email.toLowerCase());
+    if (
+      builtInEmails.includes(cleanEmail) ||
+      demoAdmins.some((a) => a.email.toLowerCase() === cleanEmail)
+    ) {
+      const msg = 'An account with this email already exists';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+
+    const newDemoAdmin = {
       id: Date.now(),
       fullName: cleanName,
       firstName: cleanName.split(' ')[0],
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
+      password: String(password),
       role: 'admin',
+      organizationName: cleanOrg,
       department: 'Management',
       jobTitle: 'Founder / Admin',
       teamSize: pendingOrg?.teamSize || '',
       industry: pendingOrg?.industry || '',
     };
-    persistSession(null, demoUser, cleanOrg);
+    writeJson(SESSION_KEYS.DEMO_ADMINS, [...demoAdmins, newDemoAdmin]);
+
+    persistSetupSession({
+      token: null,
+      organizationName: cleanOrg,
+      teamSize: pendingOrg?.teamSize || '',
+      email: cleanEmail,
+      fullName: cleanName,
+    });
+    setOrganizationName(cleanOrg);
+    sessionStorage.setItem(SESSION_KEYS.ORG, cleanOrg);
+    setLastRegisteredEmail(cleanEmail);
+    sessionStorage.setItem(SESSION_KEYS.LAST_EMAIL, cleanEmail);
     setPendingOrg(null);
-    showToast(`Welcome to ${cleanOrg}!`);
-    return true;
+    writeJson(SESSION_KEYS.PENDING_ORG, null);
+    showToast(`Organization "${cleanOrg}" registered. Complete the setup questions next.`);
+    return { ok: true };
+  }
+
+  function finishQuestionnaire() {
+    persistSetupSession(null);
+    sessionStorage.removeItem(SESSION_KEYS.WIZARD_STEP);
+    sessionStorage.removeItem('zyra_org_substep');
+    sessionStorage.removeItem('zyra_org_selection');
+    sessionStorage.removeItem('zyra_questionnaire_step');
+    sessionStorage.removeItem(SESSION_KEYS.PENDING_ORG);
+    setPendingOrg(null);
+    showToast('Organization setup saved. Please sign in to access your dashboard.');
   }
 
   async function login({ role, email, password }) {
-    if (!email?.trim() || !password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !password) {
       showToast('Enter email and password');
-      return false;
+      return { ok: false, error: 'Enter email and password' };
     }
 
     if (ENV.DATA_MODE === 'api') {
       try {
         const res = await apiRequest(ENDPOINTS.AUTH.LOGIN, {
           method: 'POST',
-          body: { email, password },
+          body: { email: cleanEmail, password },
         });
         const nextUser = { ...res.user, firstName: res.user.fullName?.split(' ')[0] };
+        persistSetupSession(null);
+        sessionStorage.removeItem(SESSION_KEYS.LAST_EMAIL);
+        setLastRegisteredEmail('');
         persistSession(res.token, nextUser, res.user.organizationName || organizationName);
         showToast(`Signed in as ${ROLE_SHORT_LABELS[res.user.role] || res.user.role}`);
-        return true;
+        return { ok: true, role: res.user.role };
       } catch (err) {
         showToast(err.message);
-        return false;
+        return { ok: false, error: err.message };
       }
     }
 
+    /* Demo mode: strictly validate credentials for newly registered org admins */
+    const demoAdmins = readJson(SESSION_KEYS.DEMO_ADMINS, []);
+    const matchedRegistered = demoAdmins.find((a) => a.email.toLowerCase() === cleanEmail);
+    if (matchedRegistered) {
+      if (matchedRegistered.password !== String(password)) {
+        showToast('Invalid credentials');
+        return { ok: false, error: 'Invalid credentials' };
+      }
+      const { password: _removed, ...safeUser } = matchedRegistered;
+      persistSetupSession(null);
+      sessionStorage.removeItem(SESSION_KEYS.LAST_EMAIL);
+      setLastRegisteredEmail('');
+      persistSession(null, safeUser, safeUser.organizationName || organizationName);
+      showToast(`Signed in as ${ROLE_SHORT_LABELS.admin}`);
+      return { ok: true, role: 'admin' };
+    }
+
+    /* Built-in demo accounts fallback */
     const demoProfile = DEMO_ACCOUNTS[role];
-    persistSession(null, { ...demoProfile, email: email.trim() }, organizationName);
+    if (!demoProfile) {
+      showToast('Invalid credentials');
+      return { ok: false, error: 'Invalid credentials' };
+    }
+    persistSetupSession(null);
+    sessionStorage.removeItem(SESSION_KEYS.LAST_EMAIL);
+    setLastRegisteredEmail('');
+    persistSession(null, { ...demoProfile, email: cleanEmail }, organizationName);
     showToast(`Signed in as ${ROLE_SHORT_LABELS[role]}`);
-    return true;
+    return { ok: true, role };
   }
 
   async function logout() {
@@ -187,10 +308,13 @@ export function AuthProvider({ children }) {
         user,
         token,
         pendingOrg,
+        setupSession,
+        lastRegisteredEmail,
         organizationName,
         role: user?.role || null,
         startOrganizationSetup,
         completeOrgSignup,
+        finishQuestionnaire,
         login,
         logout,
         requestPasswordResetEmail,

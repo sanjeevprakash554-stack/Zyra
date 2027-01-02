@@ -51,6 +51,7 @@ async function main() {
   await prisma.permission.deleteMany();
   await prisma.roleDefinition.deleteMany();
   await prisma.designation.deleteMany();
+  await prisma.team.deleteMany();
   await prisma.department.deleteMany();
 
   const passwordHash = await bcrypt.hash(seedData.DEMO_PASSWORD, 10);

@@ -106,6 +106,8 @@ model User {
   sickLeaveQuota           Int              @default(6)
   departmentId             Int?
   departmentRef            Department?      @relation("UserDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  teamId                   Int?
+  teamRef                  Team?            @relation("UserTeam", fields: [teamId], references: [id], onDelete: SetNull)
   designationId            Int?
   designationRef           Designation?     @relation("UserDesignation", fields: [designationId], references: [id], onDelete: SetNull)
   customRoleId             Int?
@@ -145,6 +147,7 @@ model User {
   reviewedLeaves       LeaveRequest[]      @relation("LeaveReviewer")
 
   @@index([departmentId])
+  @@index([teamId])
   @@index([designationId])
   @@index([customRoleId])
 }
@@ -462,18 +465,20 @@ model CompensationChange {
 // ============================================================================
 
 model Department {
-  id          Int      @id @default(autoincrement())
-  code        String   @unique
-  name        String   @unique
-  description String   @default("")
-  headId      Int?
-  head        User?    @relation("DepartmentHead", fields: [headId], references: [id], onDelete: SetNull)
-  budget      Float    @default(0)
-  status      String   @default("Active") // Active | Inactive
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               Int      @id @default(autoincrement())
+  code             String   @unique
+  name             String   @unique
+  organizationName String   @default("Zyra")
+  description      String   @default("")
+  headId           Int?
+  head             User?    @relation("DepartmentHead", fields: [headId], references: [id], onDelete: SetNull)
+  budget           Float    @default(0)
+  status           String   @default("Active") // Active | Inactive
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   users        User[]        @relation("UserDepartment")
+  teams        Team[]
   designations Designation[]
   invitations  Invitation[]  @relation("InvitationDepartment")
 
@@ -481,19 +486,33 @@ model Department {
   @@index([headId])
 }
 
+model Team {
+  id               Int        @id @default(autoincrement())
+  name             String
+  organizationName String     @default("Zyra")
+  departmentId     Int
+  department       Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  users            User[]     @relation("UserTeam")
+
+  @@unique([departmentId, name])
+}
+
 model Designation {
-  id           Int        @id @default(autoincrement())
-  code         String     @unique
-  name         String
-  description  String     @default("")
-  departmentId Int
-  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  level        String     @default("Mid")
-  minSalary    Float      @default(0)
-  maxSalary    Float      @default(0)
-  status       String     @default("Active") // Active | Inactive
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id               Int         @id @default(autoincrement())
+  code             String      @unique
+  name             String
+  organizationName String      @default("Zyra")
+  description      String      @default("")
+  departmentId     Int?
+  department       Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  level            String      @default("Mid")
+  minSalary        Float       @default(0)
+  maxSalary        Float       @default(0)
+  status           String      @default("Active") // Active | Inactive
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   users       User[]       @relation("UserDesignation")
   invitations Invitation[] @relation("InvitationDesignation")

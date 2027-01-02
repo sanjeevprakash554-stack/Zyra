@@ -38,6 +38,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/signup" element={<SignupPage />} />
+              <Route path="/questionnaire" element={<Navigate to="/signup" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/invite" element={<InviteRegisterPage />} />

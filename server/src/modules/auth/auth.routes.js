@@ -240,6 +240,7 @@ router.post(
       token,
       user: {
         ...updatedUser,
+        organizationName: user.organizationName,
         employeeCode: user.employeeCode || formatEmployeeCode(user.id),
       },
     });
@@ -554,6 +555,7 @@ router.get(
         id: true,
         employeeCode: true,
         fullName: true,
+        organizationName: true,
         email: true,
         role: true,
         department: true,

@@ -7,6 +7,7 @@ const userRoutes = require('./modules/user/user.routes');
 const hrRoutes = require('./modules/hr/hr.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
 const sharedRoutes = require('./modules/shared/shared.routes');
+const questionnaireRoutes = require('./modules/questionnaire/questionnaire.routes');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/user', userRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/shared', sharedRoutes);
+app.use('/api/questionnaire', questionnaireRoutes);
 
 app.use((err, _req, res, _next) => {
   const status = err.status || 500;
