@@ -435,7 +435,7 @@ model PerformanceReview {
   id             Int      @id @default(autoincrement())
   userId         Int
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cycle          String   @default("H2 2026")
+  cycle          String   @default("Jul – Dec 2026")
   selfRating     Int      @default(0)
   selfNotes      String   @default("")
   reviewerRating Int      @default(0)

@@ -1675,6 +1675,16 @@ export function WorkspaceProvider({ children }) {
       return;
     }
     const emp = employees.find((e) => e.id === Number(input.userId));
+    const isSelf = role === ROLES.USER || !input.userId || Number(input.userId) === user?.id;
+    const selfRating = isSelf ? Number(input.selfRating) || 0 : 0;
+    const reviewerRating = !isSelf ? Number(input.reviewerRating) || 0 : 0;
+    const status =
+      reviewerRating > 0
+        ? 'Completed'
+        : selfRating > 0
+          ? 'Self-Review Submitted'
+          : 'Pending Self-Review';
+
     setPerformance((prev) => ({
       ...prev,
       reviews: [
@@ -1683,17 +1693,23 @@ export function WorkspaceProvider({ children }) {
           userId: Number(input.userId) || user?.id || 1,
           employeeName: emp?.name || user?.fullName || 'Teenu S',
           jobTitle: emp?.jobTitle || 'Employee',
-          cycle: input.cycle || 'H2 2026',
-          selfRating: Number(input.selfRating) || 0,
-          selfNotes: input.selfNotes || '',
-          reviewerRating: 0,
-          reviewerNotes: '',
-          status: Number(input.selfRating) ? 'Self-Review Submitted' : 'Pending Self-Review',
+          cycle: input.cycle || 'Jul – Dec 2026',
+          selfRating,
+          selfNotes: isSelf ? input.selfNotes || '' : '',
+          reviewerRating,
+          reviewerNotes: !isSelf ? input.reviewerNotes || '' : '',
+          status,
         },
         ...prev.reviews,
       ],
     }));
-    showToast('Review started');
+    showToast(
+      reviewerRating > 0
+        ? 'HR evaluation saved'
+        : isSelf
+          ? 'Self-review submitted'
+          : 'Review cycle started for employee'
+    );
   }
 
   async function updateReview(id, payload) {

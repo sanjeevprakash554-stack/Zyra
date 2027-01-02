@@ -100,7 +100,7 @@ export const sharedNavItems = [
     label: 'Performance',
     shortLabel: 'Perf',
     icon: Award,
-    roles: [ROLES.HR],
+    roles: [ROLES.USER, ROLES.HR],
   },
   {
     path: '/app/helpdesk',
@@ -136,7 +136,7 @@ export const sharedRoutes = [
   { path: 'calendar', roles: [ROLES.USER, ROLES.HR], element: <RoleCalendarPage /> },
   { path: 'leave', roles: [ROLES.USER, ROLES.HR], element: <RoleLeavePage /> },
   { path: 'time-leave', roles: [ROLES.HR], element: <TimeLeaveHubPage /> },
-  { path: 'performance', roles: [ROLES.HR], element: <PerformancePage /> },
+  { path: 'performance', roles: [ROLES.USER, ROLES.HR], element: <PerformancePage /> },
   { path: 'helpdesk', roles: [ROLES.HR], element: <HelpdeskPage /> },
   { path: 'docs', roles: [ROLES.USER], element: <ModulesDocsPage /> },
 ];

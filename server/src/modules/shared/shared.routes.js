@@ -534,15 +534,38 @@ router.patch(
 router.post(
   '/performance/reviews',
   asyncHandler(async (req, res) => {
-    const { userId, cycle = 'H2 2026', selfRating = 0, selfNotes = '' } = req.body;
-    const targetUserId = req.user.role !== 'user' && userId ? Number(userId) : req.user.id;
+    const {
+      userId,
+      cycle = 'Jul – Dec 2026',
+      selfRating = 0,
+      selfNotes = '',
+      reviewerRating = 0,
+      reviewerNotes = '',
+    } = req.body;
+    const isSelf = req.user.role === 'user' || !userId || Number(userId) === req.user.id;
+    const targetUserId = isSelf ? req.user.id : Number(userId);
+
+    const safeSelfRating = isSelf ? Number(selfRating) || 0 : 0;
+    const safeSelfNotes = isSelf ? String(selfNotes || '') : '';
+    const safeReviewerRating = !isSelf ? Number(reviewerRating) || 0 : 0;
+    const safeReviewerNotes = !isSelf ? String(reviewerNotes || '') : '';
+
+    const status =
+      safeReviewerRating > 0
+        ? 'Completed'
+        : safeSelfRating > 0
+          ? 'Self-Review Submitted'
+          : 'Pending Self-Review';
+
     const review = await prisma.performanceReview.create({
       data: {
         userId: targetUserId,
         cycle: String(cycle),
-        selfRating: Number(selfRating) || 0,
-        selfNotes: String(selfNotes),
-        status: Number(selfRating) > 0 ? 'Self-Review Submitted' : 'Pending Self-Review',
+        selfRating: safeSelfRating,
+        selfNotes: safeSelfNotes,
+        reviewerRating: safeReviewerRating,
+        reviewerNotes: safeReviewerNotes,
+        status,
       },
       include: { user: { select: { fullName: true, employeeCode: true, jobTitle: true } } },
     });
