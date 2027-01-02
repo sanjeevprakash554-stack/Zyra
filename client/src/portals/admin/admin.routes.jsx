@@ -1,8 +1,10 @@
+import { Navigate } from 'react-router-dom';
 import {
   Award,
   BarChart3,
   Building2,
   CircleDot,
+  ClipboardList,
   Clock,
   Eye,
   FileCheck,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ROLES } from '../../config/roles';
 import AdminShellWrapper from './components/AdminShellWrapper';
+import AdminTabHub from './components/AdminTabHub';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminEmployeesPage from './pages/AdminEmployeesPage';
 import DepartmentsPage from './pages/DepartmentsPage';
@@ -26,6 +29,25 @@ import AnnouncementsPage from './pages/AnnouncementsPage';
 import SystemSettingsPage from './pages/SystemSettingsPage';
 import CompanyFinancePage from './pages/CompanyFinancePage';
 import ViewLogPage from './pages/ViewLogPage';
+import QuestionnairePage from '../shared/QuestionnairePage';
+
+const peopleOrgTabs = [
+  { key: 'employees', label: 'Employees', icon: Users, render: () => <AdminEmployeesPage /> },
+  { key: 'departments', label: 'Departments', icon: Building2, render: () => <DepartmentsPage /> },
+  { key: 'designations', label: 'Designations', icon: Award, render: () => <DesignationsPage /> },
+];
+
+const timeLeaveTabs = [
+  { key: 'attendance', label: 'Attendance', icon: Clock, render: () => <AdminAttendancePage /> },
+  { key: 'leaves', label: 'Leave Monitoring', icon: FileCheck, render: () => <AdminLeavePage /> },
+];
+
+const administrationTabs = [
+  { key: 'users', label: 'Users & Roles', icon: UserCog, render: () => <AdminUsersPage /> },
+  { key: 'org-setup', label: 'Org Setup', icon: ClipboardList, render: () => <QuestionnairePage /> },
+  { key: 'audit', label: 'Audit Logs', icon: Eye, render: () => <ViewLogPage /> },
+  { key: 'settings', label: 'System Settings', icon: Settings, render: () => <SystemSettingsPage /> },
+];
 
 export const adminNavItems = [
   {
@@ -36,45 +58,17 @@ export const adminNavItems = [
     roles: [ROLES.ADMIN],
   },
   {
-    path: '/app/admin/employees',
-    label: 'Employees',
-    shortLabel: 'Employees',
+    path: '/app/admin/people',
+    label: 'People & Org',
+    shortLabel: 'People',
     icon: Users,
     roles: [ROLES.ADMIN],
   },
   {
-    path: '/app/admin/departments',
-    label: 'Departments',
-    shortLabel: 'Depts',
-    icon: Building2,
-    roles: [ROLES.ADMIN],
-  },
-  {
-    path: '/app/admin/designations',
-    label: 'Designations',
-    shortLabel: 'Titles',
-    icon: Award,
-    roles: [ROLES.ADMIN],
-  },
-  {
-    path: '/app/admin/users',
-    label: 'Users & Roles',
-    shortLabel: 'Users',
-    icon: UserCog,
-    roles: [ROLES.ADMIN],
-  },
-  {
-    path: '/app/admin/attendance',
-    label: 'Attendance',
-    shortLabel: 'Attendance',
+    path: '/app/admin/time-leave',
+    label: 'Time & Leave',
+    shortLabel: 'Time',
     icon: Clock,
-    roles: [ROLES.ADMIN],
-  },
-  {
-    path: '/app/admin/leaves',
-    label: 'Leave Monitoring',
-    shortLabel: 'Leaves',
-    icon: FileCheck,
     roles: [ROLES.ADMIN],
   },
   {
@@ -99,16 +93,9 @@ export const adminNavItems = [
     roles: [ROLES.ADMIN],
   },
   {
-    path: '/app/audit',
-    label: 'Audit Logs',
-    shortLabel: 'Audit',
-    icon: Eye,
-    roles: [ROLES.ADMIN],
-  },
-  {
-    path: '/app/admin/settings',
-    label: 'System Settings',
-    shortLabel: 'Settings',
+    path: '/app/admin/administration',
+    label: 'Administration',
+    shortLabel: 'Admin',
     icon: Settings,
     roles: [ROLES.ADMIN],
   },
@@ -125,56 +112,20 @@ export const adminRoutes = [
     ),
   },
   {
-    path: 'admin/employees',
+    path: 'admin/people',
     roles: [ROLES.ADMIN],
     element: (
       <AdminShellWrapper>
-        <AdminEmployeesPage />
+        <AdminTabHub key="people-org" tabs={peopleOrgTabs} defaultTab="employees" />
       </AdminShellWrapper>
     ),
   },
   {
-    path: 'admin/departments',
+    path: 'admin/time-leave',
     roles: [ROLES.ADMIN],
     element: (
       <AdminShellWrapper>
-        <DepartmentsPage />
-      </AdminShellWrapper>
-    ),
-  },
-  {
-    path: 'admin/designations',
-    roles: [ROLES.ADMIN],
-    element: (
-      <AdminShellWrapper>
-        <DesignationsPage />
-      </AdminShellWrapper>
-    ),
-  },
-  {
-    path: 'admin/users',
-    roles: [ROLES.ADMIN],
-    element: (
-      <AdminShellWrapper>
-        <AdminUsersPage />
-      </AdminShellWrapper>
-    ),
-  },
-  {
-    path: 'admin/attendance',
-    roles: [ROLES.ADMIN],
-    element: (
-      <AdminShellWrapper>
-        <AdminAttendancePage />
-      </AdminShellWrapper>
-    ),
-  },
-  {
-    path: 'admin/leaves',
-    roles: [ROLES.ADMIN],
-    element: (
-      <AdminShellWrapper>
-        <AdminLeavePage />
+        <AdminTabHub key="time-leave" tabs={timeLeaveTabs} defaultTab="attendance" />
       </AdminShellWrapper>
     ),
   },
@@ -206,21 +157,54 @@ export const adminRoutes = [
     ),
   },
   {
-    path: 'audit',
+    path: 'admin/administration',
     roles: [ROLES.ADMIN],
     element: (
       <AdminShellWrapper>
-        <ViewLogPage />
+        <AdminTabHub key="administration" tabs={administrationTabs} defaultTab="users" />
       </AdminShellWrapper>
     ),
+  },
+
+  /* Backward-compatible redirects into grouped Admin HR-style hubs */
+  {
+    path: 'admin/employees',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/people?tab=employees" replace />,
+  },
+  {
+    path: 'admin/departments',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/people?tab=departments" replace />,
+  },
+  {
+    path: 'admin/designations',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/people?tab=designations" replace />,
+  },
+  {
+    path: 'admin/attendance',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/time-leave?tab=attendance" replace />,
+  },
+  {
+    path: 'admin/leaves',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/time-leave?tab=leaves" replace />,
+  },
+  {
+    path: 'admin/users',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/administration?tab=users" replace />,
+  },
+  {
+    path: 'audit',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/administration?tab=audit" replace />,
   },
   {
     path: 'admin/settings',
     roles: [ROLES.ADMIN],
-    element: (
-      <AdminShellWrapper>
-        <SystemSettingsPage />
-      </AdminShellWrapper>
-    ),
+    element: <Navigate to="/app/admin/administration?tab=settings" replace />,
   },
 ];

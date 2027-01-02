@@ -4,7 +4,6 @@ import {
   BookOpen,
   Calendar,
   CheckSquare,
-  ClipboardList,
   Clock,
   FileCheck,
   LayoutDashboard,
@@ -21,7 +20,6 @@ import TimeLeaveHubPage from './TimeLeaveHubPage';
 import ModulesDocsPage from './ModulesDocsPage';
 import HelpdeskPage from './HelpdeskPage';
 import PerformancePage from './PerformancePage';
-import QuestionnairePage from './QuestionnairePage';
 import UserTasksPage from '../user/pages/UserTasksPage';
 import AdminTaskBoardPage from '../admin/pages/AdminTaskBoardPage';
 
@@ -113,13 +111,6 @@ export const sharedNavItems = [
 
 export const sharedEndNavItems = [
   {
-    path: '/app/questionnaire',
-    label: 'Org Setup',
-    shortLabel: 'Setup',
-    icon: ClipboardList,
-    roles: [ROLES.ADMIN],
-  },
-  {
     path: '/app/docs',
     label: 'Modules & Documents',
     shortLabel: 'Docs',
@@ -130,7 +121,11 @@ export const sharedEndNavItems = [
 
 export const sharedRoutes = [
   { path: 'dashboard', roles: [ROLES.USER, ROLES.HR, ROLES.ADMIN], element: <RoleDashboardPage /> },
-  { path: 'questionnaire', roles: [ROLES.ADMIN], element: <QuestionnairePage /> },
+  {
+    path: 'questionnaire',
+    roles: [ROLES.ADMIN],
+    element: <Navigate to="/app/admin/administration?tab=org-setup" replace />,
+  },
   { path: 'attendance', roles: [ROLES.USER, ROLES.HR], element: <RoleAttendancePage /> },
   { path: 'tasks', roles: [ROLES.USER, ROLES.ADMIN], element: <RoleTaskBoardPage /> },
   { path: 'calendar', roles: [ROLES.USER, ROLES.HR], element: <RoleCalendarPage /> },

@@ -900,6 +900,43 @@
   color: var(--muted);
 }
 
+/* Admin HR-Style Hub Navigation Bar (distinct from inner card .admin-tabs pills) */
+.admin-hub-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  box-shadow: var(--shadow);
+}
+
+.admin-hub-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-hub-tab:hover {
+  color: var(--ink);
+}
+
+.admin-hub-tab.active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
 /* Phase 3 — Module 2: Leave Monitoring Tabs */
 .admin-tabs {
   display: flex;
