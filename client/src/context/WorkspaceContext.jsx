@@ -200,7 +200,9 @@ export function WorkspaceProvider({ children }) {
   const leaveBalances = useMemo(() => {
     if (isApi && apiLeaveBalances.length) return apiLeaveBalances;
     return staff.map((m) => {
-      const approved = leaves.filter((l) => l.name === m.n && l.status === 'Approved');
+      const approved = leaves.filter(
+        (l) => l.status === 'Approved' && (l.name === m.n || (l.userId && l.userId === m.id))
+      );
       const used = { Paid: 0, Casual: 0, Sick: 0, Unpaid: 0 };
       for (const lr of approved) {
         const key = used[lr.leaveType] !== undefined ? lr.leaveType : 'Paid';
